@@ -1,0 +1,32 @@
+<script setup>
+import { ref, watch } from 'vue'
+import TagManager from '../tags/TagManager.vue'
+
+const props = defineProps({ album: Object, allTags: Array })
+const emit = defineEmits(['save', 'cancel'])
+
+const form = ref({ ...props.album })
+
+watch(() => props.album, (a) => { form.value = { ...a } })
+</script>
+
+<template>
+  <div class="space-y-4">
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">Title</label>
+      <input v-model="form.title" class="w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm" />
+    </div>
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">Artist</label>
+      <input v-model="form.artist" class="w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm" />
+    </div>
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">Tags</label>
+      <TagManager v-model="form.tags" :all-tags="allTags" />
+    </div>
+    <div class="flex gap-3">
+      <button @click="$emit('cancel')" class="flex-1 py-2 rounded bg-[hsl(0,0%,18%)]">Cancel</button>
+      <button @click="$emit('save', form)" class="flex-1 py-2 rounded bg-blue-600 hover:bg-blue-500">Save</button>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+:root {
+  --color-bg: hsl(0, 0%, 8%);
+  --color-surface: hsl(0, 0%, 12%);
+}
+
+body {
+  @apply bg-[hsl(0,0%,8%)] text-white;
+}
