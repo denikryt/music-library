@@ -1,0 +1,68 @@
+<div class="list-toolbar" aria-label="{{#if toolbarAriaLabel}}{{toolbarAriaLabel}}{{else}}Table quick actions{{/if}}">
+  <div class="list-toolbar__info">
+    <h2 class="list-toolbar__title">
+      {{#if toolbarTitle}}
+        {{toolbarTitle}}
+      {{else}}
+        Items
+      {{/if}}
+    </h2>
+    <p class="list-toolbar__subtitle">
+      {{#if toolbarSubtitle}}
+        {{toolbarSubtitle}}
+      {{else}}
+        Review and manage entries
+      {{/if}}
+    </p>
+  </div>
+  {{#if (or listViewPath galleryViewPath albumsNavPath tracksNavPath)}}
+    <div class="list-toolbar__nav" aria-label="View navigation">
+      {{#if listViewPath}}
+        <a
+          href="{{listViewPath}}"
+          class="toolbar-nav-btn {{#if (eq currentPath listViewPath)}}is-active{{/if}}"
+        >List View</a>
+      {{/if}}
+      {{#if galleryViewPath}}
+        <a
+          href="{{galleryViewPath}}"
+          class="toolbar-nav-btn {{#if (eq currentPath galleryViewPath)}}is-active{{/if}}"
+        >Gallery View</a>
+      {{/if}}
+      {{#if tracksNavPath}}
+        <a
+          href="{{tracksNavPath}}"
+          class="toolbar-nav-btn {{#if (eq currentPath tracksNavPath)}}is-active{{/if}}"
+        >Tracks</a>
+      {{/if}}
+      {{#if albumsNavPath}}
+        <a
+          href="{{albumsNavPath}}"
+          class="toolbar-nav-btn {{#if (eq currentPath albumsNavPath)}}is-active{{/if}}"
+        >Albums</a>
+      {{/if}}
+    </div>
+  {{/if}}
+  {{#if (or toolbarActions toolbarSortToggleUrl)}}
+    <div class="list-toolbar__actions">
+      {{#if toolbarSortToggleUrl}}
+        <a
+          href="{{toolbarSortToggleUrl}}"
+          class="toolbar-button toolbar-button--secondary toolbar-button--sort"
+          aria-label="Toggle added date sort order"
+        >
+          <span class="toolbar-sort-label">Sort by added</span>
+          <span class="toolbar-sort-direction">{{toolbarSortLabel}}</span>
+        </a>
+      {{/if}}
+      {{#each toolbarActions}}
+        <button
+          type="{{#if this.type}}{{this.type}}{{else}}button{{/if}}"
+          class="toolbar-button {{#if this.variant}}toolbar-button--{{this.variant}}{{else}}toolbar-button--secondary{{/if}}"
+        >
+          {{this.label}}
+        </button>
+      {{/each}}
+    </div>
+  {{/if}}
+</div>

@@ -1,115 +1,113 @@
-const TrackSchema = require("../models/track.js");
-const mongoose = require("mongoose");
-const path = require("path");
+const { Track, Album } = require("../models.js");
+const mongoConnection = require("./mongoConnection");
 require('dotenv').config();
 
 class DataBase {
     constructor(dbName) {
-        this.db = null;
-        this.url = process.env.MONGODB_URI;
+        this.connection = mongoConnection;
         this.dbName = dbName;
+        this.trackModel = Track;
+        this.albumModel = Album;
     }
 
     async connect() {
-        try { 
-            mongoose.connect(this.url, {
-                useNewUrlParser: true,
-                useUnifiedTopology: true,
-                dbName: this.dbName
-            });
-            console.log("Connected to MongoDB");
-            this.db = mongoose.connection;
-        } catch (error) {
-            console.error("Failed to connect to MongoDB:", error);
-            throw new Error("Failed to connect to database");
-        }
+        return this.connection.connect(this.dbName);
+    }
+    
+    async close() {
+        return this.connection.close();
     }
 
-    async checkTrackExists(url, collection) {
+    async checkTrackExists(url) {
         try {
-            if (!this.db) {
-                throw new Error("Database connection not established");
-            }
-            const track = await this.db.collection(collection).findOne({ url });
-            return track;
+            return await this.trackCollection.findOne({ url });
         } catch (error) {
-            console.log(error);
+            console.error(error);
             throw new Error("Failed to check track existence");
         }
     }
 
     async createNewTrack(data) {
         try {
-            const track = new TrackSchema({
-                url: data.url, 
-                thumbnail: data.thumbnail,
-                name: data.name,
-                type: data.type,
-            })
-
-            const trackExists = await this.checkTrackExists(data.url, "tracks");
-            if (trackExists) {
-                console.log("Track already exists");
-                res.send('Track already exists')
-            } else {
-                await track.save();
-                console.log("Track saved");
+            const exists = await this.checkTrackExists(data.url);
+            if (exists) {
+                // keep behavior simple: return existing
+                return { created: false, doc: exists };
             }
+            const doc = await this.trackCollection.create(data);
+            return { created: true, doc };
         } catch (error) {
-            console.log(error);
-        } 
+            console.error(error);
+            throw error;
+        }
     }
 
-    async getAllTracks(collection) {
-        console.log("GET ALL TRACKS");
+    async getAllTracks() {
         try {
-            if (!this.db) {
-                throw new Error("Database connection not established");
-            }
-            console.log("Fetching tracks");
-            let tracks = await TrackSchema.find({})
-
-            tracks = tracks.map(track => {
-                return {
-                    url: track.url,
-                    thumbnail: track.thumbnail,
-                    name: track.name,
-                    type: track.type
-                };
-            });
-
+            const tracks = await this.trackModel.find({}).lean();
             return tracks;
-            
         } catch (error) {
-            console.log(error);
+            console.error(error);
             throw new Error("Failed to fetch tracks");
         }
     }
 
-    async dropCollection(collection) {
+    async getAllAlbums() {
         try {
-            if (!this.db) {
-                throw new Error("Database connection not established");
-            }
-            await this.db.collection(collection).drop();
-            console.log("Collection dropped");
+            const albums = await this.albumModel.find({}).lean();
+            return albums;
         } catch (error) {
-            console.log(error);
-            throw new Error("Failed to drop collection");
+            console.error(error);
+            throw new Error("Failed to fetch albums");
         }
     }
 
-    async close() {
+    async findById(id) {
+        // Search for a document by its ID in both collections
         try {
-            if (!this.db) {
-                throw new Error("Database connection not established");
-            }
-            await this.db.close();
-            console.log("Connection closed");
+            let doc = await this.trackModel.findById(id).lean();
+            if (doc) return doc;
+            doc = await this.albumModel.findById(id).lean();
+            return doc;
         } catch (error) {
-            console.log(error);
-            throw new Error("Failed to close connection");
+            console.error(error);
+            throw new Error("Failed to find document by ID");
         }
+    }
+
+    async updateById(id, data) {
+        const models = [
+            { name: "track", model: this.trackModel },
+            { name: "album", model: this.albumModel },
+            // add future types here easily, e.g.:
+            // { name: "artist", model: this.artistModel },
+        ];
+
+        let updatedDoc = null;
+        let updatedType = null;
+
+        for (const { name, model } of models) {
+            try {
+            const result = await model.findByIdAndUpdate(id, data, {
+                new: true,
+                runValidators: true,
+            });
+
+            if (result) {
+                updatedDoc = result;
+                updatedType = name;
+                break;
+            }
+            } catch (err) {
+            console.warn(`Failed to update ${name} model for id ${id}:`, err.message);
+            }
+        }
+
+        if (!updatedDoc) {
+            throw new Error(`Document with id ${id} not found in any collection.`);
+        }
+
+        return { updatedDoc, updatedType };
     }
 }
 

@@ -1,0 +1,631 @@
+{{> toolbar
+    toolbarTitle=entityLabel
+    toolbarSubtitle="Prepare Discord post"
+    toolbarAriaLabel="Post quick actions"
+}}
+
+<div class="container post-message-container">
+  <div class="thumbnail post-message-thumbnail">
+    <img
+      class="image"
+      src="{{#if post.thumbnail}}{{post.thumbnail}}{{else}}{{#if track.thumbnail}}{{track.thumbnail}}{{else}}{{thumbnail}}{{/if}}{{/if}}"
+      alt="Post thumbnail preview"
+    >
+  </div>
+
+  <form
+    class="form-info post-message-form"
+    method="post"
+    {{#if publishAction}}action="{{publishAction}}"{{/if}}
+    data-selected-channel-id="{{selectedChannelId}}"
+    data-thread-id="{{post.discordThreadId}}"
+    data-thread-url="{{post.discordThreadUrl}}"
+    data-published="{{#if isPublished}}true{{else}}{{#if post.published}}true{{else}}{{#if track.published}}true{{else}}false{{/if}}{{/if}}{{/if}}"
+  >
+    {{#if post.id}}
+      <input type="hidden" name="postId" value="{{post.id}}">
+    {{/if}}
+    {{#if track._id}}
+      <input type="hidden" name="sourceId" value="{{track._id}}">
+    {{/if}}
+
+    <div class="info">
+      {{#if isPublished}}
+        <span class="published-indicator">Published</span>
+      {{else}}
+        {{#if post.published}}
+          <span class="published-indicator">Published</span>
+        {{else}}
+          {{#if track.published}}
+            <span class="published-indicator">Published</span>
+          {{/if}}
+        {{/if}}
+      {{/if}}
+      <div class="fields">
+        <div class="row row-inline">
+          <p class="field-label field-label-inline">Type:</p>
+          <p class="field-value field-value-inline">{{#if post.type}}{{post.type}}{{else}}{{track.type}}{{/if}}</p>
+        </div>
+        
+        <div class="row">
+          <label class="field-label" for="discord-channel-select">Forum Channel</label>
+          <select name="channelId" id="discord-channel-select">
+            <option value="" disabled {{#unless selectedChannelId}}selected{{/unless}}>Select a forum channel…</option>
+            {{#if forumChannels.length}}
+              {{#each forumChannels}}
+                <option
+                  value="{{this.id}}"
+                  {{#if (eq ../selectedChannelId this.id)}}selected{{/if}}
+                >
+                  {{this.name}}
+                </option>
+              {{/each}}
+            {{else}}
+              <option value="" disabled>Discord forum channels unavailable</option>
+            {{/if}}
+          </select>
+        </div>
+
+        <div class="row">
+          <p class="field-label">Channel Tags</p>
+          <div class="channel-tags-wrapper">
+            <div class="channel-tags-container" id="channel-tags-container">
+              <p class="channel-tags-empty">Select a forum channel to view tags.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <p class="field-label">Object Tags</p>
+          <div class="object-tags-wrapper">
+            <div class="object-tags-container" id="object-tags-container">
+              {{#if track.tags.length}}
+                {{#each track.tags}}
+                  <div class="tag object-tag">{{this}}</div>
+                {{/each}}
+              {{else}}
+                <p class="object-tags-empty">No tags assigned to this item.</p>
+              {{/if}}
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="post-tags-header">
+            <p class="field-label">Post Tags</p>
+            <div class="post-tags-tracker" id="post-tags-tracker" aria-live="polite">0/5</div>
+          </div>
+          <div class="post-tags-wrapper">
+            <div class="post-tags-container" id="post-tags-container">
+              <p class="post-tags-empty">Thread tags will appear here.</p>
+            </div>
+            <input type="hidden" name="postTags" id="post-tags-hidden">
+          </div>
+        </div>
+
+        <div class="row">
+          <label class="field-label" for="post-title-input">Title</label>
+          <input
+            type="text"
+            name="title"
+            id="post-title-input"
+            value="{{#if post.title}}{{post.title}}{{else}}{{#if track.artist}}{{track.artist}} - {{/if}}{{#if (eq track.type 'album')}}{{track.name}}{{else}}{{track.name}}{{/if}}{{/if}}"
+            placeholder="Enter a forum thread title"
+          >
+        </div>
+
+        <div class="row">
+          <label class="field-label" for="post-url-input">URL</label>
+          <input
+            type="url"
+            name="url"
+            id="post-url-input"
+            value="{{#if post.url}}{{post.url}}{{else}}{{track.url}}{{/if}}"
+            placeholder="https://example.com/resource"
+          >
+        </div>
+
+        <div class="row">
+          <label class="field-label" for="post-thumbnail-input">Thumbnail</label>
+          <input
+            type="text"
+            name="thumbnail"
+            id="post-thumbnail-input"
+            value="{{#if post.thumbnail}}{{post.thumbnail}}{{else}}{{#if track.thumbnail}}{{track.thumbnail}}{{else}}{{thumbnail}}{{/if}}{{/if}}"
+            placeholder="https://example.com/preview-image.jpg"
+          >
+        </div>
+
+        {{#if (eq track.type 'track')}}
+          <div class="row">
+            <label class="field-label" for="post-lyrics-input">Lyrics</label>
+            <textarea
+              name="lyrics"
+              id="post-lyrics-input"
+              rows="6"
+              placeholder="Track lyrics"
+            >{{#if post.lyrics}}{{post.lyrics}}{{else}}{{track.lyrics}}{{/if}}</textarea>
+          </div>
+          <div class="row">
+            <label class="field-label" for="post-lyrics-source-input">Lyrics Source</label>
+            <input
+              type="text"
+              name="lyrics_source"
+              id="post-lyrics-source-input"
+              value="{{#if post.lyrics_source}}{{post.lyrics_source}}{{else}}{{track.lyrics_source}}{{/if}}"
+              placeholder="e.g. https://lyrics.example.com"
+            >
+          </div>
+        {{/if}}
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button type="cancel" class="btn btn-secondary post-message-cancel">Cancel</button>
+      <a
+        href="/edit/{{track._id}}"
+        class="btn btn-secondary post-message-edit"
+        role="button"
+      >
+        Edit
+      </a>
+      <button type="submit" class="btn btn-secondary post-message-submit">Publish</button>
+    </div>
+  </form>
+</div>
+
+<div class="post-tags-toast" id="post-tags-toast" role="alert" aria-live="assertive">
+  Only 5 tags to the post is acceptable
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const MAX_POST_TAGS = 5;
+    const cancelButton = document.querySelector('.post-message-cancel');
+    if (cancelButton) {
+      cancelButton.addEventListener('click', function (event) {
+        event.preventDefault();
+        if (window.history.length > 1) {
+          window.history.back();
+        } else {
+          window.location.href = '/tracks';
+        }
+      });
+    }
+
+    const thumbnailInput = document.getElementById('post-thumbnail-input');
+    const thumbnailImage = document.querySelector('.post-message-thumbnail img');
+    if (thumbnailInput && thumbnailImage) {
+      const updatePreview = () => {
+        const value = thumbnailInput.value && thumbnailInput.value.trim();
+        if (value) {
+          thumbnailImage.src = value;
+        }
+      };
+      thumbnailInput.addEventListener('change', updatePreview);
+      thumbnailInput.addEventListener('input', updatePreview);
+    }
+
+    const channelSelect = document.getElementById('discord-channel-select');
+    const channelTagsContainer = document.getElementById('channel-tags-container');
+    const objectTagsContainer = document.getElementById('object-tags-container');
+    const postTagsContainer = document.getElementById('post-tags-container');
+    const postTagsHiddenInput = document.getElementById('post-tags-hidden');
+    const postTagsTracker = document.getElementById('post-tags-tracker');
+    const postMessageForm = document.querySelector('.post-message-form');
+    const postTagsToast = document.getElementById('post-tags-toast');
+    let postTagsToastTimeoutId = null;
+
+    const tagKey = (label) => (label || '').trim().toLowerCase();
+    const extractThreadIdFromUrl = (url) => {
+      if (!url || typeof url !== 'string') return '';
+      const parts = url.split('/').filter(Boolean);
+      return parts.length ? parts[parts.length - 1] : '';
+    };
+
+    const formThreadId = (postMessageForm?.dataset.threadId || '').trim();
+    const formThreadUrl = (postMessageForm?.dataset.threadUrl || '').trim();
+    const formSelectedChannelId = (postMessageForm?.dataset.selectedChannelId || '').trim();
+    const derivedThreadIdFromUrl = extractThreadIdFromUrl(formThreadUrl);
+    const initialThreadId = formThreadId || derivedThreadIdFromUrl;
+    const initialChannelId = formSelectedChannelId || (channelSelect ? channelSelect.value : '');
+
+    let postTags = [];
+    let channelTagsAll = [];
+    let channelTagsAvailable = [];
+    let channelTagOrder = new Map();
+    let channelTagsLoaded = false;
+    let objectTagsAll = [];
+
+    function updatePostTagsHiddenInput() {
+      if (!postTagsHiddenInput) return;
+      try {
+        postTagsHiddenInput.value = JSON.stringify(postTags.map(tag => ({
+          name: tag.label,
+          id: tag.id || null,
+        })));
+      } catch (err) {
+        console.warn('Failed to serialise post tags', err);
+        postTagsHiddenInput.value = '';
+      }
+    }
+
+    function createTagElement(tagEntry, baseClass, onClick, extraClasses = []) {
+      const block = document.createElement('div');
+      block.className = `tag ${baseClass}`;
+      (Array.isArray(extraClasses) ? extraClasses : [])
+        .filter(Boolean)
+        .forEach(cls => block.classList.add(cls));
+      block.textContent = tagEntry.label;
+      if (tagEntry.id) {
+        block.dataset.tagId = tagEntry.id;
+      }
+      if (tagEntry.source) {
+        block.dataset.source = tagEntry.source;
+      }
+      block.addEventListener('click', () => onClick(tagEntry));
+      return block;
+    }
+
+    const isChannelTag = (label) => {
+      const key = tagKey(label);
+      return channelTagsAll.some(tag => tagKey(tag.label) === key);
+    };
+
+    function updatePostTagsTracker() {
+      if (!postTagsTracker) return;
+      const currentCount = postTags.length;
+      postTagsTracker.textContent = `${currentCount}/${MAX_POST_TAGS}`;
+      postTagsTracker.classList.remove('post-tags-tracker--limit', 'post-tags-tracker--over');
+      if (currentCount > MAX_POST_TAGS) {
+        postTagsTracker.classList.add('post-tags-tracker--over');
+      } else if (currentCount === MAX_POST_TAGS) {
+        postTagsTracker.classList.add('post-tags-tracker--limit');
+      }
+    }
+
+    function renderPostTags() {
+      if (postTagsContainer) {
+        postTagsContainer.innerHTML = '';
+
+        if (!postTags.length) {
+          const message = document.createElement('p');
+          message.className = 'post-tags-empty';
+          message.textContent = 'No tags assigned to this thread.';
+          postTagsContainer.appendChild(message);
+        } else {
+          postTags.forEach(tagEntry => {
+            const highlightClasses = [];
+            if (channelTagsLoaded && isChannelTag(tagEntry.label)) {
+              highlightClasses.push('post-tag--exists');
+            } else if (channelTagsLoaded) {
+              highlightClasses.push('post-tag--missing');
+            }
+            const block = createTagElement(tagEntry, 'post-tag', removePostTag, highlightClasses);
+            postTagsContainer.appendChild(block);
+          });
+        }
+      }
+
+      updatePostTagsTracker();
+      updatePostTagsHiddenInput();
+    }
+
+    function showChannelTagsMessage(message) {
+      if (!channelTagsContainer) return;
+      channelTagsContainer.innerHTML = '';
+      const messageElement = document.createElement('p');
+      messageElement.className = 'channel-tags-empty';
+      messageElement.textContent = message;
+      channelTagsContainer.appendChild(messageElement);
+    }
+
+    function renderChannelTags() {
+      if (!channelTagsContainer) return;
+      channelTagsContainer.innerHTML = '';
+
+      if (!channelTagsAll.length) {
+        showChannelTagsMessage('No tags available for this channel.');
+        return;
+      }
+
+      if (!channelTagsAvailable.length) {
+        showChannelTagsMessage('All available channel tags already selected.');
+        return;
+      }
+
+      const ordered = channelTagsAvailable
+        .slice()
+        .sort((a, b) => {
+          const orderA = channelTagOrder.get(tagKey(a.label)) ?? 0;
+          const orderB = channelTagOrder.get(tagKey(b.label)) ?? 0;
+          return orderA - orderB;
+        });
+
+      ordered.forEach(tagEntry => {
+        const block = createTagElement(tagEntry, 'channel-tag', addTagFromChannel);
+        channelTagsContainer.appendChild(block);
+      });
+    }
+
+    function addTagFromChannel(tagEntry) {
+      if (!tagEntry || !tagEntry.label) return;
+      const key = tagKey(tagEntry.label);
+      if (!key) return;
+      if (postTags.some(tag => tagKey(tag.label) === key)) {
+        return;
+      }
+
+      postTags.push({
+        label: tagEntry.label,
+        id: tagEntry.id || null,
+        source: 'channel',
+      });
+
+      channelTagsAvailable = channelTagsAvailable.filter(tag => tagKey(tag.label) !== key);
+
+      renderPostTags();
+      renderChannelTags();
+    }
+
+    function addTagFromObject(tagEntry) {
+      if (!tagEntry || !tagEntry.label) return;
+      const key = tagKey(tagEntry.label);
+      if (!key) return;
+      if (postTags.some(tag => tagKey(tag.label) === key)) {
+        return;
+      }
+      postTags.push({
+        label: tagEntry.label,
+        id: tagEntry.id || null,
+        source: 'object',
+      });
+      renderPostTags();
+    }
+
+    function removePostTag(tagEntry) {
+      if (!tagEntry || !tagEntry.label) return;
+      const key = tagKey(tagEntry.label);
+      if (!key) return;
+
+      postTags = postTags.filter(tag => tagKey(tag.label) !== key);
+
+      const original = channelTagsAll.find(tag => tagKey(tag.label) === key);
+      if (original && !channelTagsAvailable.some(tag => tagKey(tag.label) === key)) {
+        channelTagsAvailable.push(original);
+        channelTagsAvailable.sort((a, b) => {
+          const orderA = channelTagOrder.get(tagKey(a.label)) ?? 0;
+          const orderB = channelTagOrder.get(tagKey(b.label)) ?? 0;
+          return orderA - orderB;
+        });
+      }
+
+      renderPostTags();
+
+      if (channelTagsAll.length) {
+        renderChannelTags();
+      }
+    }
+
+    function initialisePostTags() {
+      if (!postTagsContainer) return;
+      const tagElements = Array.from(postTagsContainer.querySelectorAll('.post-tag'));
+      const seen = new Set();
+      postTags = tagElements.reduce((acc, el) => {
+        const label = (el.textContent || '').trim();
+        const key = tagKey(label);
+        if (!label || seen.has(key)) {
+          return acc;
+        }
+        seen.add(key);
+        acc.push({
+          label,
+          id: el.dataset.tagId || null,
+          source: el.dataset.source || 'object',
+        });
+        return acc;
+      }, []);
+      renderPostTags();
+    }
+
+    function initialiseObjectTags() {
+      if (!objectTagsContainer) return;
+      objectTagsAll = [];
+      const tagElements = Array.from(objectTagsContainer.querySelectorAll('.object-tag'));
+      if (!tagElements.length) return;
+      const seen = new Set();
+      objectTagsAll = tagElements.reduce((acc, el) => {
+        const label = (el.textContent || '').trim();
+        const key = tagKey(label);
+        if (!label || seen.has(key)) {
+          return acc;
+        }
+        seen.add(key);
+        const entry = { label, id: el.dataset.tagId || null, source: 'object' };
+        acc.push(entry);
+        return acc;
+      }, []);
+      // Attach click handlers to allow adding to post tags
+      objectTagsAll.forEach((tagEntry, index) => {
+        const el = tagElements[index];
+        if (el) {
+          el.addEventListener('click', () => addTagFromObject(tagEntry));
+        }
+      });
+    }
+
+    function normaliseChannelTag(tag, index) {
+      if (!tag) return null;
+      const rawLabel = typeof tag === 'string'
+        ? tag
+        : (tag.name || tag.id || '');
+      const label = String(rawLabel || '').trim();
+      if (!label) return null;
+      const id = tag && tag.id ? String(tag.id) : null;
+      return {
+        label,
+        id,
+        source: 'channel',
+        order: index,
+      };
+    }
+
+    function normaliseThreadTag(tag) {
+      if (!tag) return null;
+      const rawLabel = tag.name || tag.label || tag.id || '';
+      const label = String(rawLabel || '').trim();
+      const id = tag.id ? String(tag.id) : null;
+      if (!label && !id) {
+        return null;
+      }
+      return {
+        label: label || id,
+        id,
+        source: 'thread',
+      };
+    }
+
+    function mergeThreadTagsIntoPostTags(threadTags = []) {
+      let added = false;
+      threadTags.forEach(tagEntry => {
+        const key = tagKey(tagEntry.label || tagEntry.id);
+        if (!key) return;
+        const exists = postTags.some(existing => {
+          return (
+            tagKey(existing.label) === key ||
+            (existing.id && tagEntry.id && existing.id === tagEntry.id)
+          );
+        });
+        if (exists) {
+          return;
+        }
+        postTags.push(tagEntry);
+        added = true;
+      });
+
+      if (added) {
+        renderPostTags();
+      }
+    }
+
+    async function loadChannelTags(channelId) {
+      if (!channelTagsContainer) return;
+
+      if (!channelId) {
+        channelTagsAll = [];
+        channelTagsAvailable = [];
+        channelTagOrder = new Map();
+        channelTagsLoaded = false;
+        renderPostTags();
+        showChannelTagsMessage('Select a forum channel to view tags.');
+        return;
+      }
+
+      showChannelTagsMessage('Loading channel tags…');
+
+      try {
+        const response = await fetch(`/discord/channel/${encodeURIComponent(channelId)}/tags`);
+        if (!response.ok) {
+          throw new Error(`Failed to load channel tags: ${response.status}`);
+        }
+        const data = await response.json();
+        const tags = Array.isArray(data.tags) ? data.tags : [];
+        const normalised = tags
+          .map((tag, index) => normaliseChannelTag(tag, index))
+          .filter(Boolean);
+
+        channelTagsAll = normalised;
+        channelTagsLoaded = true;
+        channelTagOrder = new Map(
+          normalised.map((tag, index) => [tagKey(tag.label), index])
+        );
+        channelTagsAvailable = normalised.filter(tag => !postTags.some(pt => tagKey(pt.label) === tagKey(tag.label)));
+
+        renderChannelTags();
+        renderPostTags();
+      } catch (error) {
+        console.error(error);
+        channelTagsAll = [];
+        channelTagsAvailable = [];
+        channelTagOrder = new Map();
+        channelTagsLoaded = false;
+        showChannelTagsMessage('Unable to load channel tags.');
+      }
+    }
+
+    async function loadThreadTags(threadId, channelId) {
+      if (!threadId) return;
+      try {
+        const url = new URL(`/discord/thread/${encodeURIComponent(threadId)}/tags`, window.location.origin);
+        if (channelId) {
+          url.searchParams.set('channelId', channelId);
+        }
+        const response = await fetch(url.toString());
+        if (!response.ok) {
+          throw new Error(`Failed to load thread tags: ${response.status}`);
+        }
+        const data = await response.json();
+        const tags = Array.isArray(data.tags) ? data.tags : [];
+        const normalised = tags
+          .map(tag => normaliseThreadTag(tag))
+          .filter(Boolean);
+        mergeThreadTagsIntoPostTags(normalised);
+      } catch (error) {
+        console.warn('Unable to load thread tags', error);
+      }
+    }
+
+    function showPostTagsToast(message) {
+      if (!postTagsToast) return;
+      postTagsToast.textContent = message;
+      postTagsToast.classList.add('post-tags-toast--visible');
+      if (postTagsToastTimeoutId) {
+        clearTimeout(postTagsToastTimeoutId);
+      }
+      postTagsToastTimeoutId = setTimeout(() => {
+        postTagsToast.classList.remove('post-tags-toast--visible');
+      }, 2500);
+    }
+
+    initialisePostTags();
+    initialiseObjectTags();
+
+    if (channelSelect && channelTagsContainer) {
+      channelSelect.addEventListener('change', (event) => {
+        loadChannelTags(event.target.value);
+      });
+
+      if (channelSelect.value) {
+        loadChannelTags(channelSelect.value);
+      } else {
+        channelTagsLoaded = false;
+        renderPostTags();
+        showChannelTagsMessage('Select a forum channel to view tags.');
+      }
+    } else if (channelTagsContainer) {
+      channelTagsLoaded = false;
+      renderPostTags();
+      showChannelTagsMessage('Select a forum channel to view tags.');
+    } else {
+      renderPostTags();
+    }
+
+    const hasThreadContext = Boolean(
+      initialThreadId &&
+      (initialChannelId || formThreadId || formThreadUrl)
+    );
+    const shouldLoadThreadTags = hasThreadContext;
+    if (shouldLoadThreadTags) {
+      loadThreadTags(initialThreadId, initialChannelId);
+    }
+
+    if (postMessageForm) {
+      postMessageForm.addEventListener('submit', (event) => {
+        if (postTags.length > MAX_POST_TAGS) {
+          event.preventDefault();
+          showPostTagsToast('Only 5 tags to the post is acceptable');
+        }
+      });
+    }
+  });
+</script>

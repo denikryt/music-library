@@ -1,5 +1,5 @@
 const fs = require('fs'); // модуль для работы с файловой системой
-const scraper = require("../src/scraper/youtubeScraperTest.js");
+const scraper = require("./youtubeScraperTest.js");
 const DataBase = require('../src/db/database.js');
 // const { db } = require('../src/controllers/controller.js');
 

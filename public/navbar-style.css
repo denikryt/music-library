@@ -8,6 +8,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 1rem;
+    background: hsl(0, 0%, 15%) !important;
 }
 
 .navbar.fixed-bottom {
@@ -19,12 +20,12 @@
     left: 0;
     right: 0;
     /* background-color: rgba(var(--bs-light-rgb),var(--bs-bg-opacity)) !important; */
-    background-color: rgb(72, 72, 72) !important;
+    background-color: rgb(0, 0, 0) !important;
 }
 
 .nav-menu-my {
     width: 4vw;
-    background-color: rgb(211, 211, 211);
+    background-color: rgb(0, 0, 0);
     height: 70px;
     flex-grow: 1;
     display: flex;
@@ -82,22 +83,27 @@
     width: 20px;
 }
 
-.input-container {
+.nav-buttons {
     display: flex;
     align-items: center;
-    flex: 1;
-    padding-right: 20px;
-    min-width: 0px;
+    gap: 1rem;
+    margin: 0 2rem;
 }
 
-.input-container input {
-    flex: 1;
-    min-width: 0px;
+.nav-btn {
+    padding: 0.5rem 1.5rem;
     border-radius: 6px;
-    border: 1px solid rgb(202, 202, 202);
-    outline: none;
-    padding-left: 10px;
-    height: 35px;
+    text-decoration: none;
+    color: #000;
+    background: hsl(0, 0%, 29%);
+    border: 1px solid #dee2e6;
+    transition: all 0.2s ease-in-out;
+}
+
+.nav-btn:hover {
+    background-color: #e9ecef;
+    color: #000;
+    text-decoration: none;
 }
 
 .container-fluid {

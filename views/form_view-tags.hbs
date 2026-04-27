@@ -1,0 +1,524 @@
+{{> toolbar
+    toolbarTitle=entityLabel
+    toolbarSubtitle="Edit item details"
+    toolbarAriaLabel="Form quick actions"
+}}
+
+<div id="update-toast" class="update-toast" role="status" aria-live="polite">
+  Changes were done
+</div>
+
+<div class="container">
+  <div class="media-preview">
+    <div class="thumbnail">
+      <img class="image" src="{{track.thumbnail}}">
+      <div class="delete-button">
+        <form method="POST" action="/delete/{{track._id}}">
+          <button type="delete" class="delete-button-image">
+            <img src="https://cdn-icons-png.flaticon.com/512/54/54973.png" alt="" class="delete-image">
+          </button>
+        </form>
+      </div>
+    </div>
+
+    {{#if spotifyEmbedUrl}}
+      <div class="spotify-embed">
+        <iframe
+          style="border-radius:20px"
+          src="{{spotifyEmbedUrl}}"
+          width="100%"
+          height="352"
+          frameborder="0"
+          allowfullscreen=""
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          loading="lazy"
+        ></iframe>
+      </div>
+    {{/if}}
+  </div>
+
+  <form action="/update/{{track._id}}" method="post" class="form-info">
+    <div class="info">
+      <div class="fields">
+
+        {{!-- Loop through all keys except special ones --}}
+        {{#each track}}
+            {{#unless (or (eq @key "__v") (eq @key "_id") (eq @key "lyrics") (eq @key "lyrics_source") (eq @key "tags") (eq @key "discordChannelId") (eq @key "discordThreadId") (eq @key "discordThreadUrl") (eq @key "published") (eq @key "notes"))}}
+                <div class="row">
+                  <label class="field-label" for="field-{{@key}}">{{@key}}</label>
+                  <input
+                    id="field-{{@key}}"
+                    type="text"
+                    name="{{@key}}"
+                    value="{{this}}"
+                  >
+                </div>
+            {{/unless}}
+        {{/each}}
+
+        {{!-- Tags section --}}
+        <div class="row">
+            <label class="field-label" for="tag-input">Tags</label>
+            <div class="album-tags-action" id="album-tags-action" style="display:none;">
+                <button type="button" id="add-album-tags-btn" class="album-tags-btn">
+                    <span class="album-tags-btn__icon">+</span>
+                    <span class="album-tags-btn__label">Add album tags</span>
+                </button>
+                <span class="album-tags-hint">Uses tags saved on album</span>
+            </div>
+            <div class="tags-wrapper">
+                <div class="tags-container" id="tags-container">
+                    <!-- JS will render all existing tags here -->
+                    <input type="text" id="tag-input" placeholder="add tag or use comma">
+                    <div class="plus-btn-wrapper">
+                        <button type="button" id="add-tag-btn" class="plus-btn" aria-haspopup="true" aria-expanded="false">+</button>
+                        <div class="tag-popup" id="tag-popup" role="dialog" aria-label="Select existing tag" style="display:none;">
+                            <div class="tag-popup-content">
+                                <p><strong>Select existing tag</strong></p>
+                                <div id="existing-tags" class="existing-tags-list"></div>
+                                <button type="button" id="tag-popup-done" class="tag-popup-done-btn">Done</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <div class="tag-suggestions" id="tag-suggestions" role="listbox" aria-label="Matching tags"></div>
+
+            <!-- Hidden input for submission -->
+            <input type="hidden" name="tags" id="tags-hidden">
+        </div>
+        </div>
+
+        <div class="row">
+          <label class="field-label" for="notes-input">Notes</label>
+          <textarea
+            id="notes-input"
+            name="notes"
+            rows="4"
+            placeholder="Add any notes or context..."
+          >{{track.notes}}</textarea>
+        </div>
+
+
+        {{!-- Show lyrics fields only for non-album items --}}
+        {{#unless isAlbum}}
+          <div class="row">
+            <label class="field-label" for="lyrics-input">Lyrics</label>
+            <textarea
+              id="lyrics-input"
+              name="lyrics"
+              rows="6"
+              placeholder="Enter lyrics here..."
+            >{{track.lyrics}}</textarea>
+          </div>
+
+          <div class="row">
+            <label class="field-label" for="lyrics-source-input">Lyrics Source</label>
+            <input
+              id="lyrics-source-input"
+              type="text"
+              name="lyrics_source"
+              value="{{track.lyrics_source}}"
+              placeholder="Enter lyrics source..."
+            >
+          </div>
+        {{/unless}}
+
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button type="cancel" class="btn btn-secondary">Cancel</button>
+      <a
+        href="/post_message/{{track._id}}"
+        class="btn btn-secondary"
+        role="button"
+      >
+        Post
+      </a>
+      <button type="submit" class="btn btn-secondary" formaction="/update/{{track._id}}">Submit</button>
+    </div>
+  </form>
+</div>
+
+{{!-- Tags management script --}}
+
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+    const container = document.getElementById("tags-container");
+    const input = document.getElementById("tag-input");
+    const hidden = document.getElementById("tags-hidden");
+    const popup = document.getElementById("tag-popup");
+    const popupDoneBtn = document.getElementById("tag-popup-done");
+    const existingTagsDiv = document.getElementById("existing-tags");
+    const addBtn = document.getElementById("add-tag-btn");
+    const albumTagsAction = document.getElementById("album-tags-action");
+    const addAlbumTagsBtn = document.getElementById("add-album-tags-btn");
+    const form = document.querySelector(".form-info");
+    const submitBtn = form?.querySelector('button[type="submit"]');
+    const toast = document.getElementById("update-toast");
+    const tagSuggestions = document.getElementById("tag-suggestions");
+    const trackAlbumUrl = {{#if track.album_url}}{{{json track.album_url}}}{{else}}null{{/if}};
+    const normalizedAlbumUrl = typeof trackAlbumUrl === "string"
+        ? trackAlbumUrl.trim()
+        : "";
+    const shouldLookupAlbumTags = normalizedAlbumUrl && normalizedAlbumUrl.toLowerCase() !== "unknown";
+    let cachedAlbumTags = [];
+
+    const normalizeTagList = (list) => {
+        const seen = new Set();
+        return (Array.isArray(list) ? list : [])
+            .map(tag => typeof tag === 'string' ? tag.trim() : '')
+            .filter(tag => {
+                if (!tag) return false;
+                const key = tag.toLowerCase();
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+    };
+
+    // Start with existing tags
+    // Safely parse the JSON passed from Handlebars
+    let tags = [];
+    try {
+        tags = JSON.parse('{{{json track.tags}}}') || [];
+    } catch (err) {
+        console.warn("Failed to parse track.tags:", err);
+        tags = [];
+        }
+    updateHidden();
+
+    // Fetch all existing tags for popup
+    const allTags = await fetch('/api/tags').then(r => r.json()).catch(() => []);
+    const availableTags = normalizeTagList(allTags);
+    renderExistingTags(availableTags);
+
+    function renderExistingTags(list) {
+        if (!existingTagsDiv) {
+            return;
+        }
+
+        existingTagsDiv.innerHTML = '';
+
+        const sortedTags = (Array.isArray(list) ? list : [])
+            .map(tag => typeof tag === 'string' ? tag.trim() : '')
+            .filter(Boolean)
+            .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+
+        sortedTags.forEach(tag => {
+            const div = document.createElement('div');
+            div.className = 'tag-option';
+            div.textContent = tag;
+            div.onclick = () => {
+                addTag(tag);
+                closeTagPopup();
+            };
+            existingTagsDiv.appendChild(div);
+        });
+    }
+
+    async function fetchAlbumTags() {
+        if (!shouldLookupAlbumTags) {
+            return [];
+        }
+
+        try {
+            const response = await fetch(`/api/albums/by-url?url=${encodeURIComponent(normalizedAlbumUrl)}`, {
+                headers: {
+                    'Accept': 'application/json',
+                },
+            });
+            if (!response.ok) {
+                return [];
+            }
+            const payload = await response.json();
+            const albumTags = Array.isArray(payload.tags) ? payload.tags : [];
+            return albumTags
+                .map(tag => typeof tag === 'string' ? tag.trim() : '')
+                .filter(Boolean);
+        } catch (err) {
+            console.warn('Failed to fetch album tags:', err);
+            return [];
+        }
+    }
+
+    async function initializeAlbumTagsAction() {
+        if (!albumTagsAction || !addAlbumTagsBtn) {
+            return;
+        }
+
+        if (!shouldLookupAlbumTags) {
+            albumTagsAction.style.display = 'none';
+            return;
+        }
+
+        cachedAlbumTags = await fetchAlbumTags();
+        if (!cachedAlbumTags.length) {
+            albumTagsAction.style.display = 'none';
+            return;
+        }
+
+        albumTagsAction.style.display = 'block';
+    }
+
+    function addTag(tag) {
+        tag = tag.trim();
+        if (!tag || tags.includes(tag)) return;
+        tags.push(tag);
+        renderTags();
+        updateHidden();
+        hideSuggestions();
+    }
+
+    function removeTag(tag) {
+        tags = tags.filter(t => t !== tag);
+        renderTags();
+        updateHidden();
+        renderSuggestions(input?.value || "");
+    }
+
+    function renderTags() {
+        // Remove all previous tag blocks
+        container.querySelectorAll('.tag').forEach(e => e.remove());
+
+        // Render each tag as a separate block before the input
+        tags.forEach(tag => {
+        const div = document.createElement('div');
+        div.className = 'tag';
+        div.innerHTML = `${tag} <button type="button" class="remove-tag">×</button>`;
+        div.querySelector('.remove-tag').onclick = () => removeTag(tag);
+        container.insertBefore(div, input);
+        });
+    }
+
+    function flushPendingInput() {
+        const raw = (input.value || "").trim();
+        if (!raw) {
+            return;
+        }
+        raw.split(',').forEach(addTag);
+        input.value = '';
+    }
+
+    function hideSuggestions() {
+        if (!tagSuggestions) return;
+        tagSuggestions.innerHTML = '';
+        tagSuggestions.style.display = 'none';
+    }
+
+    function selectFirstSuggestion() {
+        if (!tagSuggestions || tagSuggestions.style.display === 'none') return false;
+        const first = tagSuggestions.querySelector('.tag-suggestion');
+        if (!first) return false;
+        const tag = first.textContent || '';
+        addTag(tag);
+        if (input) {
+            input.value = '';
+        }
+        hideSuggestions();
+        input?.focus();
+        return true;
+    }
+
+    function renderSuggestions(query) {
+        if (!tagSuggestions) return;
+        const normalizedQuery = (query || '').trim().toLowerCase();
+        tagSuggestions.innerHTML = '';
+
+        if (!normalizedQuery) {
+            hideSuggestions();
+            return;
+        }
+
+        const matches = availableTags
+            .filter(tag => tag.toLowerCase().startsWith(normalizedQuery))
+            .filter(tag => !tags.includes(tag))
+            .slice(0, 12);
+
+        if (!matches.length) {
+            hideSuggestions();
+            return;
+        }
+
+        matches.forEach(tag => {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'tag-suggestion';
+            option.textContent = tag;
+            option.setAttribute('role', 'option');
+            option.addEventListener('click', () => {
+                addTag(tag);
+                if (input) {
+                    input.value = '';
+                }
+                hideSuggestions();
+                input?.focus();
+            });
+            tagSuggestions.appendChild(option);
+        });
+
+        tagSuggestions.style.display = 'block';
+    }
+
+    function updateHidden() {
+        hidden.value = tags
+        .join(',')
+        .split(',')
+        .map(t => t.trim())
+        .filter(Boolean)
+        .join(',');
+    }
+
+    // Add tag when typing comma
+    input.addEventListener('input', (e) => {
+        if (e.target.value.includes(',')) {
+            e.target.value.split(',').forEach(addTag);
+            input.value = '';
+            hideSuggestions();
+            return;
+        }
+        renderSuggestions(e.target.value);
+    });
+
+    input.addEventListener('focus', () => {
+        if (input.value) {
+            renderSuggestions(input.value);
+        }
+    });
+
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            const handled = selectFirstSuggestion();
+            if (handled) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }
+    });
+
+    function openTagPopup() {
+        if (!popup) return;
+        popup.style.display = 'block';
+        addBtn?.setAttribute('aria-expanded', 'true');
+    }
+
+    function closeTagPopup() {
+        if (!popup) return;
+        popup.style.display = 'none';
+        addBtn?.setAttribute('aria-expanded', 'false');
+    }
+
+    // "+" button opens popup
+    if (addBtn) {
+        addBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            openTagPopup();
+        });
+    }
+
+    if (popupDoneBtn) {
+        popupDoneBtn.addEventListener('click', (event) => {
+            event.preventDefault();
+            closeTagPopup();
+        });
+    }
+
+    // Close popup when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!popup || popup.style.display === 'none') {
+            if (!tagSuggestions || tagSuggestions.style.display === 'none') {
+                return;
+            }
+        }
+
+        if (popup && popup.style.display !== 'none' && !popup.contains(e.target) && !addBtn?.contains(e.target)) {
+            closeTagPopup();
+        }
+
+        if (tagSuggestions && tagSuggestions.style.display !== 'none') {
+            const clickedInsideSuggestions = tagSuggestions.contains(e.target);
+            const clickedInput = e.target === input;
+            if (!clickedInsideSuggestions && !clickedInput) {
+                hideSuggestions();
+            }
+        }
+    });
+
+    // Initial render
+    renderTags();
+
+    if (addAlbumTagsBtn) {
+        addAlbumTagsBtn.addEventListener('click', async () => {
+            const latestTags = await fetchAlbumTags();
+            if (latestTags.length) {
+                cachedAlbumTags = latestTags;
+            }
+            const tagsToAdd = latestTags.length ? latestTags : cachedAlbumTags;
+            tagsToAdd.forEach(addTag);
+        });
+    }
+
+    await initializeAlbumTagsAction();
+
+    function showToast(message, isError = false) {
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.remove('visible', 'error');
+        if (isError) {
+            toast.classList.add('error');
+        }
+        toast.classList.add('visible');
+        setTimeout(() => {
+            toast.classList.remove('visible');
+            toast.classList.remove('error');
+        }, 2500);
+    }
+
+    if (form && toast) {
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            flushPendingInput();
+            updateHidden();
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+            }
+
+            try {
+                const formData = new FormData(form);
+                const urlEncodedPayload = new URLSearchParams();
+                formData.forEach((value, key) => urlEncodedPayload.append(key, value));
+
+                const response = await fetch(form.action, {
+                    method: form.method || 'post',
+                    body: urlEncodedPayload.toString(),
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                });
+
+                const contentType = response.headers.get('content-type') || '';
+                let responsePayload = {};
+                if (contentType.includes('application/json')) {
+                    responsePayload = await response.json();
+                }
+
+                if (!response.ok || responsePayload.success === false) {
+                    throw new Error(responsePayload.message || 'Failed to update');
+                }
+
+                showToast(responsePayload.message || 'Changes were done');
+            } catch (err) {
+                console.error('Failed to submit form:', err);
+                showToast('Failed to save changes', true);
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                }
+            }
+        });
+    }
+});
+
+</script>

@@ -2,6 +2,18 @@ html, body {
     font-family: "Helvetica Neue", Arial, sans-serif;
   }
 
+:root {
+    --app-bg: hsl(0, 0%, 8%);
+    --card-bg: hsl(0, 0%, 15%);
+    --text-color: hsl(0, 0%, 100%);
+}
+
+html, body {
+    background-color: var(--app-bg);
+    color: var(--text-color);
+    min-height: 100%;
+}
+
 .list-group-item {
     width: 100%;
     word-wrap: break-word;

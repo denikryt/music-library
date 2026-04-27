@@ -1,18 +1,31 @@
 const Router = require("express");
-const Controller = require("./controllers/controller.js");
+const Controller = require("./controller.js");
 const botModule = require("./bot/bot.js");
 
 const router = new Router();
 
-router.get("/", Controller.all_tracks);
+router.get('/', (req, res) => {
+  res.redirect('/tracks');
+});
 
-router.get("/songs", Controller.songs_render);
+router.get("/albums", Controller.all_albums_gallery);
+
+router.get("/tracks", Controller.all_tracks_gallery);
+
+router.get("/list/tracks", Controller.all_tracks_table);
+
+router.get("/list/albums", Controller.all_albums_table);
+
+router.get("/api/tags", Controller.getAllTags);
+router.get("/api/albums/by-url", Controller.getAlbumTagsByUrl);
 
 router.get("/artists", Controller.artists_render);
 
 router.get("/albums", Controller.albums_render);
 
 router.get("/edit/:id", Controller.form_render);
+router.get("/post_message/:id", Controller.post_message_render);
+router.post("/post_message/:id", Controller.publishDiscordPost);
 
 router.post("/update/:id", Controller.update);
 
@@ -23,6 +36,10 @@ router.post("/add/:url", Controller.createNewTrack);
 router.get("/css/:filename", Controller.serveCSS);
 
 router.get("/script/:filename", Controller.serveScripts);
+router.get("/discord/channel/:channelId/tags", Controller.getForumChannelTags);
+router.get("/discord/thread/:threadId/tags", Controller.getThreadTags);
+router.post("/discord/thread/deleted", Controller.handleDiscordThreadDeletion);
+router.post("/discord/channel/deleted", Controller.handleDiscordChannelDeletion);
 
 if (process.env.BOT_TOKEN) {
   // register webhook endpoint only when BOT_TOKEN is configured

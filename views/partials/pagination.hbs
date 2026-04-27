@@ -1,0 +1,24 @@
+{{#if pagination}}
+    <div class="pagination">
+        {{#if pagination.hasPrev}}
+            <a class="page-link" href="{{pagination.pageUrlPrefix}}page={{pagination.prevPage}}">&laquo; Prev</a>
+        {{else}}
+            <span class="page-link disabled">&laquo; Prev</span>
+        {{/if}}
+
+        {{!-- show nearby page numbers --}}
+        {{#each (range 1 pagination.totalPages)}}
+            {{#if (eq this ../pagination.currentPage)}}
+                <span class="page-num current">{{this}}</span>
+            {{else}}
+                <a class="page-num" href="{{../pagination.pageUrlPrefix}}page={{this}}">{{this}}</a>
+            {{/if}}
+        {{/each}}
+
+        {{#if pagination.hasNext}}
+            <a class="page-link" href="{{pagination.pageUrlPrefix}}page={{pagination.nextPage}}">Next &raquo;</a>
+        {{else}}
+            <span class="page-link disabled">Next &raquo;</span>
+        {{/if}}
+    </div>
+{{/if}}

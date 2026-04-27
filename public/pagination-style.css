@@ -1,0 +1,77 @@
+:root {
+    --text-color: hsl(0, 0%, 100%);
+}
+
+.pagination {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+    padding: 10px 12px;
+    margin-top: 12px;
+    flex-wrap: nowrap;
+    overflow-x: auto; /* allow horizontal scroll on very small screens */
+    /* background for the whole bar — match grid item background for consistency */
+    background: hsl(0, 0%, 15%);
+    /* border-radius: 12px; */
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+    border: 1px solid rgba(255,255,255,0.02);
+}
+
+.pagination .page-link,
+.pagination .page-num {
+    display: inline-flex;
+    min-width: 40px;
+    height: 36px;
+    padding: 0 12px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 20px;
+    /* sit on top of the bar — use transparent buttons so the bar provides the base */
+    background: transparent;
+    color: var(--text-color);
+    border: 1px solid rgba(255,255,255,0.03);
+    text-decoration: none;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 120ms ease, transform 80ms ease;
+}
+
+.pagination .page-num:hover,
+.pagination .page-link:hover {
+    /* subtle lift and tint while keeping transparent look */
+    background: rgba(255,255,255,0.02);
+    transform: translateY(-1px);
+}
+
+.pagination .current {
+    /* Stronger, high-contrast highlight for the active page */
+    background: linear-gradient(90deg, #2a9d8f, #2f9f94);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #ffffff;
+    font-weight: 800;
+    box-shadow: 0 6px 20px rgba(42,157,143,0.22);
+    transform: translateY(-2px);
+}
+
+.pagination .disabled {
+    opacity: 0.45;
+    cursor: default;
+    pointer-events: none;
+}
+
+/* Make sure long page lists are accessible on mobile */
+@media (max-width: 420px) {
+    .pagination {
+        gap: 6px;
+        padding: 8px;
+    }
+
+    .pagination .page-link,
+    .pagination .page-num {
+        min-width: 34px;
+        height: 32px;
+        padding: 0 8px;
+        font-size: 13px;
+    }
+}

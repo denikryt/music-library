@@ -1,0 +1,901 @@
+<div class="list-table-container">
+  {{> toolbar
+      toolbarTitle=entityLabel
+      toolbarSubtitle="Manage your library items"
+      toolbarAriaLabel="Collection quick actions"
+      toolbarSortLabel=toolbarSortLabel
+      toolbarSortToggleUrl=toolbarSortToggleUrl
+  }}
+
+  {{!-- Top pagination to avoid scrolling for navigation --}}
+  {{> pagination}}
+
+  <table
+    class="tracks-table"
+    data-selected-tags="{{json selectedTags}}"
+    data-include-untagged="{{includeUntagged}}"
+    data-show-album-column="{{#if showAlbumColumn}}true{{else}}false{{/if}}"
+  >
+    <thead>
+      <tr>
+        <th>Thumbnail</th>
+        <th>Name</th>
+        <th class="tags-header">
+          <button type="button" class="tags-filter-trigger" aria-haspopup="true" aria-expanded="false">
+            Tags
+            <span class="filter-indicator" aria-hidden="true"></span>
+          </button>
+        </th>
+        <th>Artist</th>
+        {{#if showAlbumColumn}}
+          <th>Album</th>
+        {{/if}}
+        <th>Published</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#each body}}
+        <tr>
+          <td class="thumb-cell">
+            {{#if this.thumbnail}}
+              {{#if this.url}}
+                <a href="{{this.url}}" target="_blank" rel="noopener noreferrer"><img src="{{this.thumbnail}}" alt="thumb" class="thumb-img"/></a>
+              {{else}}
+                <img src="{{this.thumbnail}}" alt="thumb" class="thumb-img"/>
+              {{/if}}
+            {{else}}
+              {{#if this.url}}
+                <a href="{{this.url}}" target="_blank" rel="noopener noreferrer">{{this.url}}</a>
+              {{else}}
+                <span class="no-thumb">—</span>
+              {{/if}}
+            {{/if}}
+          </td>
+          <td class="name-cell">{{this.name}}</td>
+          <td class="tags-cell">
+            {{#if this.tags.length}}
+              <div class="tags-block">
+                {{#each this.tags}}
+                  <span class="tag-pill" data-tag="{{this}}" tabindex="0" role="button">{{this}}</span>
+                {{/each}}
+              </div>
+            {{else}}
+              {{#if this.tag}}
+                <div class="tags-block">
+                  <span class="tag-pill" data-tag="{{this.tag}}" tabindex="0" role="button">{{this.tag}}</span>
+                </div>
+              {{else}}
+                <span>—</span>
+              {{/if}}
+            {{/if}}
+          </td>
+          <td class="artist-cell">{{this.artist}}</td>
+          {{#if ../showAlbumColumn}}
+            <td class="album-cell">
+              {{#if this.album_name}}
+                {{this.album_name}}
+              {{else}}
+                {{#if this.album}}
+                  {{this.album}}
+                {{else}}
+                  <span>—</span>
+                {{/if}}
+              {{/if}}
+            </td>
+          {{/if}}
+          <td class="published-cell">
+            {{#if this.isPublished}}
+              <span class="published-badge">Published</span>
+            {{else}}
+              {{#if this.published}}
+                <span class="published-badge">Published</span>
+              {{else}}
+                {{#if this.Published}}
+                  <span class="published-badge">Published</span>
+                {{else}}
+                  {{#if this.discordThreadId}}
+                    <span class="published-badge">Published</span>
+                  {{else}}
+                    {{#if this.discordThreadUrl}}
+                      <span class="published-badge">Published</span>
+                    {{else}}
+                      <span>—</span>
+                    {{/if}}
+                  {{/if}}
+                {{/if}}
+              {{/if}}
+            {{/if}}
+          </td>
+          <td class="actions-cell">
+            <div class="action-row">
+              <a class="action-button action-edit" href="/edit/{{_id}}/">Edit</a>
+              <form class="action-form js-delete-form" action="/delete/{{_id}}" method="POST">
+                <button class="action-button action-delete" type="submit">Delete</button>
+              </form>
+            </div>
+            <a class="action-button action-publish" href="/post_message/{{_id}}/">Publish</a>
+          </td>
+        </tr>
+      {{/each}}
+      {{#unless body}}
+        <tr>
+          <td colspan="{{#if showAlbumColumn}}7{{else}}6{{/if}}" class="empty">No items found.</td>
+        </tr>
+      {{/unless}}
+    </tbody>
+  </table>
+
+  <div class="tags-filter-popover" id="tag-filter-popover" role="dialog" aria-live="polite" hidden>
+    <div class="filter-popover-header">
+      <p>Filter by tags</p>
+      <button type="button" class="icon-button" data-action="close" aria-label="Close filter">&times;</button>
+    </div>
+    <div class="filter-popover-body">
+      <label class="filter-checkbox">
+        <input type="checkbox" id="filter-untagged" />
+        <span>Without tags</span>
+      </label>
+      <div class="filter-section">
+        <p class="filter-section-title">Tags</p>
+        <div class="filter-options" data-role="tag-list">
+          <p class="filter-placeholder">Loading tags…</p>
+        </div>
+      </div>
+    </div>
+    <div class="filter-popover-footer">
+      <button type="button" class="filter-clear-btn" data-action="clear">Clear</button>
+      <button type="button" class="filter-close-btn" data-action="close">Done</button>
+    </div>
+  </div>
+
+  {{!-- Include pagination partial --}}
+  {{> pagination}}
+</div>
+
+<div class="modal-overlay" id="delete-confirm-modal" hidden>
+  <div class="modal-dialog">
+    <p class="modal-message">Are you sure you want to delete?</p>
+    <div class="modal-actions">
+      <button type="button" class="action-button modal-cancel">Cancel</button>
+      <button type="button" class="action-button action-delete modal-confirm">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const TAG_COLOR_CACHE = new Map();
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('delete-confirm-modal');
+
+    if (modal) {
+      const cancelButton = modal.querySelector('.modal-cancel');
+      const confirmButton = modal.querySelector('.modal-confirm');
+      let pendingForm = null;
+
+      const openModal = function (form) {
+        pendingForm = form;
+        modal.hidden = false;
+        modal.classList.add('is-open');
+        confirmButton.focus();
+      };
+
+      const submitPendingForm = function () {
+        try {
+          if (pendingForm) {
+            pendingForm.dataset.skipConfirm = 'true';
+            if (typeof pendingForm.requestSubmit === 'function') {
+              pendingForm.requestSubmit();
+            } else {
+              pendingForm.submit();
+            }
+          }
+        } catch (err) {
+          console.error('Delete confirm handler error', err);
+        } finally {
+          closeModal();
+        }
+      };
+
+      const closeModal = function () {
+        modal.classList.remove('is-open');
+        modal.hidden = true;
+        pendingForm = null;
+      };
+
+      document.addEventListener('submit', function (event) {
+        const form = event.target.closest('.js-delete-form');
+        if (!form) {
+          return;
+        }
+        if (form.dataset.skipConfirm === 'true') {
+          return;
+        }
+        event.preventDefault();
+        openModal(form);
+      });
+
+      cancelButton.addEventListener('click', function () {
+        closeModal();
+      });
+
+      confirmButton.addEventListener('click', function () {
+        submitPendingForm();
+      });
+
+      modal.addEventListener('click', function (event) {
+        const confirmEl = event.target.closest('.modal-confirm');
+        if (confirmEl) {
+          submitPendingForm();
+          return;
+        }
+        if (event.target === modal) {
+          closeModal();
+        }
+      });
+
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && modal.classList.contains('is-open')) {
+          closeModal();
+        }
+      });
+    }
+
+    initTagsFilterControls();
+    sortExistingTagPills();
+  });
+
+  function initTagsFilterControls() {
+    const table = document.querySelector('.tracks-table');
+    const filterTrigger = document.querySelector('.tags-filter-trigger');
+    const popover = document.getElementById('tag-filter-popover');
+    const container = document.querySelector('.list-table-container');
+    const paginationContainers = Array.from(document.querySelectorAll('.pagination'));
+    const showAlbumColumn = table ? table.dataset.showAlbumColumn === 'true' : false;
+
+    if (!table || !filterTrigger || !popover || !container) {
+      return;
+    }
+
+    const tagListEl = popover.querySelector('[data-role="tag-list"]');
+    const untaggedCheckbox = popover.querySelector('#filter-untagged');
+    const clearButton = popover.querySelector('[data-action="clear"]');
+    const closeButtons = popover.querySelectorAll('[data-action="close"]');
+    const indicator = filterTrigger.querySelector('.filter-indicator');
+    const tableBody = table.querySelector('tbody');
+    let availableTags = [];
+    const selectedTags = new Set();
+    let includeUntagged = table.dataset.includeUntagged === 'true';
+    let currentRequestController = null;
+
+    const restoredTags = parseSelectedTags(table.dataset.selectedTags || '[]');
+    restoredTags.forEach(tag => selectedTags.add(tag));
+
+    syncTagInputs();
+
+    table.addEventListener('click', function (event) {
+      const pill = findTagPill(event.target);
+      if (!pill || event.button > 0) {
+        return;
+      }
+      const value = extractTagValue(pill);
+      if (!value) {
+        return;
+      }
+      event.preventDefault();
+      toggleTagFilter(value);
+    });
+
+    table.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.key !== ' ') {
+        return;
+      }
+      const pill = findTagPill(event.target);
+      if (!pill) {
+        return;
+      }
+      const value = extractTagValue(pill);
+      if (!value) {
+        return;
+      }
+      event.preventDefault();
+      toggleTagFilter(value);
+    });
+
+    filterTrigger.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!popover.hasAttribute('hidden')) {
+        hidePopover();
+        return;
+      }
+      openPopover();
+    });
+
+    document.addEventListener('click', function (event) {
+      if (!popover.hasAttribute('hidden')) {
+        const clickedInside = popover.contains(event.target) || filterTrigger.contains(event.target);
+        if (!clickedInside) {
+          hidePopover();
+        }
+      }
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !popover.hasAttribute('hidden')) {
+        hidePopover();
+      }
+    });
+
+    closeButtons.forEach(button => {
+      button.addEventListener('click', function () {
+        hidePopover();
+      });
+    });
+
+    if (untaggedCheckbox) {
+      untaggedCheckbox.checked = includeUntagged;
+      untaggedCheckbox.addEventListener('change', function () {
+        includeUntagged = this.checked;
+        syncTagInputs();
+        requestFilterUpdate();
+      });
+    }
+
+    if (clearButton) {
+      clearButton.addEventListener('click', function () {
+        if (!selectedTags.size && !includeUntagged) {
+          return;
+        }
+        selectedTags.clear();
+        includeUntagged = false;
+        if (untaggedCheckbox) {
+          untaggedCheckbox.checked = false;
+        }
+        syncTagInputs();
+        requestFilterUpdate();
+      });
+    }
+
+    if (tagListEl) {
+      tagListEl.addEventListener('change', function (event) {
+        const target = event.target;
+        if (target && target.matches('input[data-tag-option]')) {
+          const value = target.value.trim();
+          if (!value.length) {
+            return;
+          }
+          if (target.checked) {
+            selectedTags.add(value);
+          } else {
+            selectedTags.delete(value);
+          }
+          syncTagInputs();
+          requestFilterUpdate();
+        }
+      });
+    }
+
+    paginationContainers.forEach(container => {
+      container.addEventListener('click', function (event) {
+        const link = event.target.closest('a');
+        if (!link) {
+          return;
+        }
+        event.preventDefault();
+        const url = new URL(link.href, window.location.origin);
+        const params = new URLSearchParams(url.search);
+        params.delete('format');
+        fetchAndRender(params, { scrollToTop: true });
+      });
+    });
+
+    function toggleTagFilter(tagValue) {
+      const trimmed = typeof tagValue === 'string' ? tagValue.trim() : '';
+      if (!trimmed.length) {
+        return;
+      }
+      const alreadySelected = selectedTags.has(trimmed);
+      if (alreadySelected) {
+        selectedTags.delete(trimmed);
+      } else {
+        selectedTags.add(trimmed);
+        includeUntagged = false;
+      }
+      syncTagInputs();
+      requestFilterUpdate();
+    }
+
+    function findTagPill(target) {
+      if (!target || typeof target.closest !== 'function') {
+        return null;
+      }
+      const pill = target.closest('.tag-pill');
+      if (!pill || !table.contains(pill)) {
+        return null;
+      }
+      return pill;
+    }
+
+    function extractTagValue(pill) {
+      if (!pill) {
+        return '';
+      }
+      if (pill.dataset && typeof pill.dataset.tag === 'string' && pill.dataset.tag.trim().length) {
+        return pill.dataset.tag.trim();
+      }
+      return (pill.textContent || '').trim();
+    }
+
+    function applyTagHighlights() {
+      if (!table) {
+        return;
+      }
+      table.querySelectorAll('.tag-pill').forEach(pill => {
+        const value = extractTagValue(pill);
+        if (!value) {
+          return;
+        }
+        pill.dataset.tag = value;
+        pill.setAttribute('role', 'button');
+        pill.tabIndex = 0;
+        pill.classList.add('is-clickable');
+        if (selectedTags.has(value)) {
+          pill.classList.add('is-filtered');
+          pill.style.setProperty('--tag-color', getTagAccentColor(value));
+        } else {
+          pill.classList.remove('is-filtered');
+          pill.style.removeProperty('--tag-color');
+        }
+      });
+    }
+
+    function openPopover() {
+      ensureTagsLoaded()
+        .catch(() => [])
+        .then(() => {
+          renderTagOptions();
+          popover.style.visibility = 'hidden';
+          popover.removeAttribute('hidden');
+          positionPopover();
+          popover.style.visibility = '';
+          filterTrigger.setAttribute('aria-expanded', 'true');
+        });
+    }
+
+    function hidePopover() {
+      popover.setAttribute('hidden', 'hidden');
+      filterTrigger.setAttribute('aria-expanded', 'false');
+    }
+
+    function positionPopover() {
+      const triggerRect = filterTrigger.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+      const top = triggerRect.bottom - containerRect.top + 6;
+      const left = triggerRect.left - containerRect.left;
+      const maxLeft = Math.max(0, container.clientWidth - (popover.offsetWidth || 0) - 8);
+      const clampedLeft = Math.min(Math.max(0, left), maxLeft);
+
+      popover.style.top = `${Math.max(0, top)}px`;
+      popover.style.left = `${clampedLeft}px`;
+    }
+
+    async function ensureTagsLoaded() {
+      if (availableTags.length) {
+        return availableTags;
+      }
+      try {
+        const response = await fetch('/api/tags', { headers: { 'Accept': 'application/json' } });
+        if (!response.ok) {
+          throw new Error('Failed to fetch tags');
+        }
+        const payload = await response.json();
+        const cleaned = Array.isArray(payload)
+          ? payload
+              .map(tag => (typeof tag === 'string' ? tag.trim() : ''))
+              .filter(Boolean)
+          : [];
+
+        availableTags = Array.from(new Set(cleaned)).sort((a, b) => a.localeCompare(b));
+      } catch (err) {
+        console.error('Unable to load tags', err);
+        availableTags = [];
+      }
+      return availableTags;
+    }
+
+    function renderTagOptions() {
+      if (!tagListEl) {
+        return;
+      }
+      if (!availableTags.length) {
+        tagListEl.innerHTML = '<p class="filter-placeholder">No tags yet</p>';
+        return;
+      }
+
+      const options = availableTags.map(tag => {
+        return `
+          <label class="filter-option">
+            <input type="checkbox" value="${escapeAttribute(tag)}" data-tag-option ${selectedTags.has(tag) ? 'checked' : ''}>
+            <span>${escapeHtml(tag)}</span>
+          </label>
+        `;
+      });
+      tagListEl.innerHTML = options.join('');
+    }
+
+    function syncTagInputs() {
+      if (tagListEl) {
+        tagListEl.querySelectorAll('input[data-tag-option]').forEach(input => {
+          input.checked = selectedTags.has(input.value);
+        });
+      }
+      if (untaggedCheckbox) {
+        untaggedCheckbox.checked = includeUntagged;
+      }
+      if (table) {
+        table.dataset.selectedTags = JSON.stringify(Array.from(selectedTags));
+        table.dataset.includeUntagged = includeUntagged ? 'true' : 'false';
+      }
+      updateIndicator();
+      applyTagHighlights();
+    }
+
+    function updateIndicator() {
+      if (!indicator) {
+        return;
+      }
+      if (selectedTags.size || includeUntagged) {
+        indicator.classList.add('is-active');
+      } else {
+        indicator.classList.remove('is-active');
+      }
+    }
+
+    function requestFilterUpdate() {
+      updateIndicator();
+      const params = new URLSearchParams(window.location.search);
+      params.delete('page');
+      params.delete('tags');
+      params.delete('untagged');
+
+      selectedTags.forEach(tag => params.append('tags', tag));
+
+      if (includeUntagged) {
+        params.set('untagged', 'true');
+      }
+
+      fetchAndRender(params);
+    }
+
+    async function fetchAndRender(params, options = {}) {
+      if (currentRequestController && typeof currentRequestController.abort === 'function') {
+        currentRequestController.abort();
+      }
+      currentRequestController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+
+      const query = params.toString();
+      const joiner = query.length ? '&' : '';
+      const url = `${window.location.pathname}?${query}${joiner}format=json`;
+
+      const fetchOptions = {
+        headers: { 'Accept': 'application/json' },
+      };
+
+      if (currentRequestController) {
+        fetchOptions.signal = currentRequestController.signal;
+      }
+
+      try {
+        const response = await fetch(url, fetchOptions);
+
+        if (!response.ok) {
+          throw new Error(`Request failed with status ${response.status}`);
+        }
+
+        const payload = await response.json();
+        updateTableBody(payload?.items || []);
+        updatePagination(payload?.pagination);
+
+        if (payload?.filters) {
+          selectedTags.clear();
+          (payload.filters.tags || []).forEach(tag => selectedTags.add(tag));
+          includeUntagged = Boolean(payload.filters.includeUntagged);
+          syncTagInputs();
+        }
+
+        const nextQuery = params.toString();
+        const nextUrl = nextQuery ? `${window.location.pathname}?${nextQuery}` : window.location.pathname;
+        window.history.replaceState({}, '', nextUrl);
+
+        if (options.scrollToTop) {
+          scrollTableIntoView();
+        }
+      } catch (err) {
+        const aborted = err.name === 'AbortError';
+        if (!aborted) {
+          console.error('Failed to update table', err);
+        }
+      } finally {
+        currentRequestController = null;
+      }
+    }
+
+    function updateTableBody(items) {
+      if (!tableBody) {
+        return;
+      }
+      if (!Array.isArray(items)) {
+        items = [];
+      }
+
+      if (!items.length) {
+        const columnCount = table.querySelectorAll('thead th').length || 1;
+        tableBody.innerHTML = `<tr><td colspan="${columnCount}" class="empty">No items found.</td></tr>`;
+        applyTagHighlights();
+        return;
+      }
+
+      const rows = items.map(item => buildRowMarkup(item));
+      tableBody.innerHTML = rows.join('');
+      applyTagHighlights();
+    }
+
+    function buildRowMarkup(item) {
+      const tags = normalizeTags(item);
+      const hasTags = tags.length > 0;
+      const artist = item?.artist ? escapeHtml(String(item.artist)) : '&mdash;';
+      const name = item?.name ? escapeHtml(String(item.name)) : '&mdash;';
+      const id = item?._id ? String(item._id) : '';
+      const albumCell = showAlbumColumn ? buildAlbumCell(item) : '';
+      const publishedCell = buildPublishedCell(item);
+
+      return `
+        <tr>
+          <td class="thumb-cell">
+            ${buildThumbnailCell(item)}
+          </td>
+          <td class="name-cell">${name}</td>
+          <td class="tags-cell">
+            ${hasTags ? `<div class="tags-block">${tags
+              .map(tag => `<span class="tag-pill" data-tag="${escapeAttribute(tag)}" tabindex="0" role="button">${escapeHtml(tag)}</span>`)
+              .join('')}</div>` : '&mdash;'}
+          </td>
+          <td class="artist-cell">${artist}</td>
+          ${albumCell}
+          ${publishedCell}
+          <td class="actions-cell">
+            <div class="action-row">
+              <a class="action-button action-edit" href="/edit/${encodeURIComponent(id)}/">Edit</a>
+              <form class="action-form js-delete-form" action="/delete/${encodeURIComponent(id)}" method="POST">
+                <button class="action-button action-delete" type="submit">Delete</button>
+              </form>
+            </div>
+            <a class="action-button action-publish" href="/post_message/${encodeURIComponent(id)}/">Publish</a>
+          </td>
+        </tr>
+      `;
+    }
+
+    function buildAlbumCell(item) {
+      let content = '&mdash;';
+
+      if (item?.album_name) {
+        content = escapeHtml(String(item.album_name));
+      } else if (item?.album) {
+        content = escapeHtml(String(item.album));
+      }
+
+      return `<td class="album-cell">${content}</td>`;
+    }
+
+    function buildPublishedCell(item) {
+      const published = isItemPublished(item);
+      const content = published
+        ? '<span class="published-badge">Published</span>'
+        : '&mdash;';
+
+      return `<td class="published-cell">${content}</td>`;
+    }
+
+    function isItemPublished(item) {
+      if (!item || typeof item !== 'object') {
+        return false;
+      }
+
+      return Boolean(
+        item.isPublished ||
+        item.published ||
+        item.Published ||
+        item.discordThreadId ||
+        item.discordThreadUrl
+      );
+    }
+
+    function buildThumbnailCell(item) {
+      const thumbnail = item?.thumbnail;
+      const url = item?.url;
+
+      if (thumbnail) {
+        const img = `<img src="${escapeAttribute(thumbnail)}" alt="thumb" class="thumb-img"/>`;
+        if (url) {
+          return `<a href="${escapeAttribute(url)}" target="_blank" rel="noopener noreferrer">${img}</a>`;
+        }
+        return img;
+      }
+
+      if (url) {
+        return `<a href="${escapeAttribute(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`;
+      }
+
+      return '<span class="no-thumb">&mdash;</span>';
+    }
+
+    function normalizeTags(item) {
+      if (!item) {
+        return [];
+      }
+      const tags = Array.isArray(item.tags) ? item.tags : [];
+      const normalized = tags
+        .map(tag => {
+          if (tag === undefined || tag === null) {
+            return '';
+          }
+          return String(tag).trim();
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+      if (!normalized.length && typeof item.tag === 'string') {
+        const fallback = item.tag.trim();
+        if (fallback) {
+          normalized.push(fallback);
+        }
+      }
+      return normalized;
+    }
+
+    function updatePagination(pagination) {
+      if (!paginationContainers.length) {
+        return;
+      }
+
+      if (!pagination) {
+        paginationContainers.forEach(container => {
+          container.innerHTML = '';
+          container.classList.add('is-hidden');
+        });
+        return;
+      }
+
+      const markup = renderPaginationMarkup(pagination);
+
+      paginationContainers.forEach(container => {
+        container.classList.remove('is-hidden');
+        container.innerHTML = markup;
+      });
+    }
+
+    function renderPaginationMarkup(pagination) {
+      const parts = [];
+
+      parts.push(renderPaginationControl('&laquo; Prev', pagination.hasPrev ? `${pagination.pageUrlPrefix}page=${pagination.prevPage}` : null));
+
+      for (let i = 1; i <= pagination.totalPages; i += 1) {
+        if (i === pagination.currentPage) {
+          parts.push(`<span class="page-num current">${i}</span>`);
+        } else {
+          parts.push(`<a class="page-num" href="${escapeAttribute(`${pagination.pageUrlPrefix}page=${i}`)}">${i}</a>`);
+        }
+      }
+
+      parts.push(renderPaginationControl('Next &raquo;', pagination.hasNext ? `${pagination.pageUrlPrefix}page=${pagination.nextPage}` : null));
+
+      return parts.join('');
+    }
+
+    function renderPaginationControl(label, href) {
+      if (!href) {
+        return `<span class="page-link disabled">${label}</span>`;
+      }
+      return `<a class="page-link" href="${escapeAttribute(href)}">${label}</a>`;
+    }
+
+    function scrollTableIntoView() {
+      if (table && typeof table.scrollIntoView === 'function') {
+        table.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function escapeHtml(value) {
+      if (value == null) {
+        return '';
+      }
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttribute(value) {
+      return escapeHtml(value).replace(/'/g, '&#39;');
+    }
+  }
+
+  function sortExistingTagPills() {
+    const table = document.querySelector('.tracks-table');
+    if (!table) {
+      return;
+    }
+    const selected = parseSelectedTags(table.dataset ? table.dataset.selectedTags : '[]');
+
+    table.querySelectorAll('.tags-cell .tags-block').forEach(block => {
+      const tags = Array.from(block.querySelectorAll('.tag-pill'))
+        .map(pill => pill.textContent.trim())
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+
+      if (!tags.length) {
+        return;
+      }
+
+      block.innerHTML = '';
+
+      tags.forEach(tag => {
+        const pill = document.createElement('span');
+        pill.className = 'tag-pill is-clickable';
+        pill.dataset.tag = tag;
+        pill.setAttribute('role', 'button');
+        pill.tabIndex = 0;
+        pill.textContent = tag;
+        if (selected.has(tag)) {
+          pill.classList.add('is-filtered');
+          pill.style.setProperty('--tag-color', getTagAccentColor(tag));
+        }
+        block.appendChild(pill);
+      });
+    });
+  }
+
+  function parseSelectedTags(value) {
+    const result = new Set();
+    if (!value || typeof value !== 'string') {
+      return result;
+    }
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) {
+        parsed.forEach(tag => {
+          const normalized = typeof tag === 'string' ? tag.trim() : '';
+          if (normalized) {
+            result.add(normalized);
+          }
+        });
+      }
+    } catch (err) {
+      console.warn('Failed to parse selected tags', err);
+    }
+    return result;
+  }
+
+  function getTagAccentColor(tag) {
+    if (!tag) {
+      return '#cde4ff';
+    }
+    if (TAG_COLOR_CACHE.has(tag)) {
+      return TAG_COLOR_CACHE.get(tag);
+    }
+    let hash = 0;
+    for (let i = 0; i < tag.length; i += 1) {
+      hash = (hash << 5) - hash + tag.charCodeAt(i);
+      hash |= 0;
+    }
+    const hue = Math.abs(hash) % 360;
+    const color = `hsl(${hue}, 70%, 85%)`;
+    TAG_COLOR_CACHE.set(tag, color);
+    return color;
+  }
+</script>
