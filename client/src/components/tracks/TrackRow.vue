@@ -1,28 +1,87 @@
 <script setup>
+import { ref } from 'vue'
 import { useTracksStore } from '../../stores/tracks'
+import { useAlbumsStore } from '../../stores/albums'
 import { useRouter } from 'vue-router'
+import { tagColor } from '../../utils/tagColor.js'
+import ConfirmDialog from '../ui/ConfirmDialog.vue'
 
-const props = defineProps({ track: Object })
-const store = useTracksStore()
+const props = defineProps({ track: Object, showAlbum: Boolean })
+const emit = defineEmits(['filter-tag'])
+
+const tracksStore = useTracksStore()
+const albumsStore = useAlbumsStore()
 const router = useRouter()
+const confirmVisible = ref(false)
+
+const isPublished = props.track.published || props.track.discordThreadId || props.track.discordThreadUrl
+
+async function doDelete() {
+  confirmVisible.value = false
+  try {
+    await tracksStore.deleteTrack(props.track._id)
+  } catch {
+    await albumsStore.deleteAlbum(props.track._id)
+  }
+}
 </script>
 
 <template>
   <tr class="border-b border-white/5 hover:bg-white/5 transition">
-    <td class="px-4 py-2">
-      <img v-if="track.thumbnail" :src="track.thumbnail" class="w-10 h-10 object-cover rounded" />
-      <div v-else class="w-10 h-10 rounded bg-[hsl(0,0%,18%)]" />
+    <!-- Thumbnail -->
+    <td class="px-4 py-2 w-14">
+      <a v-if="track.url" :href="track.url" target="_blank" rel="noopener noreferrer">
+        <img v-if="track.thumbnail" :src="track.thumbnail" class="w-10 h-10 object-cover rounded hover:opacity-80 transition" />
+        <div v-else class="w-10 h-10 rounded bg-[hsl(0,0%,18%)]" />
+      </a>
+      <template v-else>
+        <img v-if="track.thumbnail" :src="track.thumbnail" class="w-10 h-10 object-cover rounded" />
+        <div v-else class="w-10 h-10 rounded bg-[hsl(0,0%,18%)]" />
+      </template>
     </td>
-    <td class="px-4 py-2 text-sm">{{ track.name }}</td>
-    <td class="px-4 py-2 text-sm text-gray-400">{{ track.artist }}</td>
+
+    <!-- Name -->
+    <td class="px-4 py-2 text-sm max-w-[200px] truncate">{{ track.name }}</td>
+
+    <!-- Tags -->
     <td class="px-4 py-2">
       <div class="flex flex-wrap gap-1">
-        <span v-for="tag in track.tags" :key="tag" class="text-xs bg-[hsl(0,0%,20%)] rounded px-1.5 py-0.5">{{ tag }}</span>
+        <button
+          v-for="tag in track.tags" :key="tag"
+          @click="$emit('filter-tag', tag)"
+          :style="tagColor(tag)"
+          class="text-xs rounded px-1.5 py-0.5 transition hover:opacity-80"
+        >{{ tag }}</button>
+        <span v-if="!track.tags?.length" class="text-gray-600 text-xs">—</span>
       </div>
     </td>
-    <td class="px-4 py-2 text-right">
+
+    <!-- Artist -->
+    <td class="px-4 py-2 text-sm text-gray-400">{{ track.artist }}</td>
+
+    <!-- Album -->
+    <td v-if="showAlbum" class="px-4 py-2 text-sm text-gray-500 max-w-[140px] truncate">
+      {{ track.album_name || '—' }}
+    </td>
+
+    <!-- Published -->
+    <td class="px-4 py-2">
+      <span v-if="isPublished" class="text-xs bg-green-800/50 text-green-300 rounded px-2 py-0.5">Published</span>
+      <span v-else class="text-gray-600 text-xs">—</span>
+    </td>
+
+    <!-- Actions -->
+    <td class="px-4 py-2 text-right whitespace-nowrap">
       <button @click="router.push(`/edit/${track._id}`)" class="text-sm mr-2 text-blue-400 hover:text-blue-300">Edit</button>
-      <button @click="store.deleteTrack(track._id)" class="text-sm text-red-400 hover:text-red-300">Delete</button>
+      <button @click="router.push(`/post/${track._id}`)" class="text-sm mr-2 text-purple-400 hover:text-purple-300">Publish</button>
+      <button @click="confirmVisible = true" class="text-sm text-red-400 hover:text-red-300">Delete</button>
     </td>
   </tr>
+
+  <ConfirmDialog
+    message="Delete this item? This cannot be undone."
+    :visible="confirmVisible"
+    @confirm="doDelete"
+    @cancel="confirmVisible = false"
+  />
 </template>

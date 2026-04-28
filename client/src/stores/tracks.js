@@ -8,6 +8,7 @@ export const useTracksStore = defineStore('tracks', () => {
   const page = ref(1)
   const sort = ref('desc')
   const selectedTags = ref([])
+  const includeUntagged = ref(false)
   const loading = ref(false)
   const error = ref(null)
 
@@ -21,6 +22,7 @@ export const useTracksStore = defineStore('tracks', () => {
         page: page.value,
         sort: sort.value,
         tags: selectedTags.value.join(','),
+        untagged: includeUntagged.value || undefined,
         type,
       })
       items.value = data.tracks
@@ -53,5 +55,5 @@ export const useTracksStore = defineStore('tracks', () => {
     }
   }
 
-  return { items, total, page, sort, selectedTags, loading, error, totalPages, fetchTracks, addTrack, deleteTrack }
+  return { items, total, page, sort, selectedTags, includeUntagged, loading, error, totalPages, fetchTracks, addTrack, deleteTrack }
 })
