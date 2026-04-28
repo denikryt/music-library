@@ -4,18 +4,26 @@ import axios from 'axios'
 
 const artists = ref([])
 const loading = ref(true)
+const error = ref(null)
 
 onMounted(async () => {
-  const { data } = await axios.get('/api/artists')
-  artists.value = data
-  loading.value = false
+  try {
+    const { data } = await axios.get('/api/artists')
+    artists.value = data
+  } catch {
+    error.value = 'Failed to load artists'
+  } finally {
+    loading.value = false
+  }
 })
 </script>
 
 <template>
   <div class="p-6">
     <h1 class="text-xl font-bold mb-4">Artists</h1>
-    <div v-if="loading" class="text-gray-400">Loading...</div>
+    <p v-if="error" class="text-sm text-red-400">{{ error }}</p>
+    <div v-else-if="loading" class="text-gray-400">Loading...</div>
+    <p v-else-if="artists.length === 0" class="text-gray-500 text-sm">No artists found</p>
     <ul v-else class="space-y-1">
       <li v-for="artist in artists" :key="artist" class="text-sm text-gray-300">{{ artist }}</li>
     </ul>

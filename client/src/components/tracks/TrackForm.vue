@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import TagManager from '../tags/TagManager.vue'
 
-const props = defineProps({ track: Object, allTags: Array, albumTags: Array })
+const props = defineProps({ track: Object, allTags: Array, albumTags: Array, saving: Boolean })
 const emit = defineEmits(['save', 'cancel'])
 
 const form = ref({ ...props.track })
@@ -33,8 +33,10 @@ function save() {
       />
     </div>
     <div class="flex gap-3">
-      <button @click="$emit('cancel')" class="flex-1 py-2 rounded bg-[hsl(0,0%,18%)]">Cancel</button>
-      <button @click="save" class="flex-1 py-2 rounded bg-blue-600 hover:bg-blue-500">Save</button>
+      <button @click="$emit('cancel')" :disabled="saving" class="flex-1 py-2 rounded bg-[hsl(0,0%,18%)] disabled:opacity-50">Cancel</button>
+      <button @click="save" :disabled="saving" class="flex-1 py-2 rounded bg-blue-600 hover:bg-blue-500 disabled:opacity-50">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
     </div>
   </div>
 </template>
