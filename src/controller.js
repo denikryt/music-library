@@ -1171,6 +1171,282 @@ class formController {
     return;
   }
 
+  // ─── REST API ───────────────────────────────────────────────── //
+
+  apiGetTracks = async (req, res) => {
+    try {
+      const { page = 1, sort = 'desc', tags, type } = req.query;
+      let items = await this.db.getAllTracks();
+
+      if (type && type !== 'track') {
+        return res.json({ tracks: [], total: 0, page: 1 });
+      }
+
+      if (tags) {
+        const tagList = tags.split(',').map(t => t.trim()).filter(Boolean);
+        if (tagList.length) {
+          items = items.filter(item =>
+            tagList.every(tag => (item.tags || []).includes(tag))
+          );
+        }
+      }
+
+      items = this.sortItemsByAddedAt(items, sort === 'asc' ? 'asc' : 'desc');
+
+      const pageSize = 50;
+      const total = items.length;
+      const pageNum = Math.max(1, parseInt(page, 10) || 1);
+      const tracks = items.slice((pageNum - 1) * pageSize, pageNum * pageSize);
+
+      res.json({ tracks, total, page: pageNum });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiGetTrackById = async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(404).json({ error: 'Not found' });
+      }
+      const doc = await this.db.trackModel.findById(req.params.id).lean();
+      if (!doc) return res.status(404).json({ error: 'Not found' });
+      res.json(doc);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiCreateTrack = async (req, res) => {
+    try {
+      const { url } = req.body;
+      if (!url) return res.status(400).json({ error: 'url is required' });
+
+      if (!youtubeScraper.browser) await youtubeScraper.runBrowser();
+      const data = await youtubeScraper.scrapeData(url);
+      if (!data) return res.status(422).json({ error: 'Failed to scrape URL' });
+
+      const { Track } = require('./models.js');
+      const existing = await Track.findOne({ url }).lean();
+      if (existing) return res.status(409).json({ error: 'Already exists', track: existing });
+
+      const doc = await Track.create({ ...data, added_at: new Date() });
+      res.status(201).json(doc);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiUpdateTrack = async (req, res) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(404).json({ error: 'Not found' });
+      }
+
+      const data = { ...req.body };
+      if (typeof data.tags === 'string') {
+        data.tags = data.tags.split(',').map(t => t.trim()).filter(Boolean);
+      }
+
+      const { updatedDoc } = await this.db.updateById(id, data);
+      res.json(updatedDoc);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiDeleteTrack = async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { Track, Album } = require('./models.js');
+
+      let deleted = await Track.findByIdAndDelete(id);
+      if (!deleted) deleted = await Album.findByIdAndDelete(id);
+      if (!deleted) return res.status(404).json({ error: 'Not found' });
+
+      res.json({ success: true });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiGetAlbums = async (req, res) => {
+    try {
+      const { page = 1, sort = 'desc' } = req.query;
+      let items = await this.db.getAllAlbums();
+
+      items = this.sortItemsByAddedAt(items, sort === 'asc' ? 'asc' : 'desc');
+
+      const pageSize = 50;
+      const total = items.length;
+      const pageNum = Math.max(1, parseInt(page, 10) || 1);
+      const albums = items.slice((pageNum - 1) * pageSize, pageNum * pageSize);
+
+      res.json({ albums, total, page: pageNum });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiGetAlbumById = async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(404).json({ error: 'Not found' });
+      }
+      const doc = await this.db.albumModel.findById(req.params.id).lean();
+      if (!doc) return res.status(404).json({ error: 'Not found' });
+      res.json(doc);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiUpdateAlbum = async (req, res) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(404).json({ error: 'Not found' });
+      }
+
+      const data = { ...req.body };
+      if (typeof data.tags === 'string') {
+        data.tags = data.tags.split(',').map(t => t.trim()).filter(Boolean);
+      }
+
+      const { updatedDoc } = await this.db.updateById(id, data);
+      res.json(updatedDoc);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiDeleteAlbum = async (req, res) => {
+    try {
+      const { Album } = require('./models.js');
+      const deleted = await Album.findByIdAndDelete(req.params.id);
+      if (!deleted) return res.status(404).json({ error: 'Not found' });
+      res.json({ success: true });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiGetItemById = async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(404).json({ error: 'Not found' });
+      }
+      const doc = await this.db.findById(new mongoose.Types.ObjectId(req.params.id));
+      if (!doc) return res.status(404).json({ error: 'Not found' });
+      res.json(doc);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiUpdateItem = async (req, res) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(404).json({ error: 'Not found' });
+      }
+      const data = { ...req.body };
+      if (typeof data.tags === 'string') {
+        data.tags = data.tags.split(',').map(t => t.trim()).filter(Boolean);
+      }
+      const { updatedDoc } = await this.db.updateById(id, data);
+      res.json(updatedDoc);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiGetArtists = async (req, res) => {
+    try {
+      const { Track } = require('./models.js');
+      let artists = await Track.distinct('artist');
+      artists = artists.filter(a => a && a.trim()).sort();
+      res.json(artists);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiGetDiscordChannels = async (_req, res) => {
+    try {
+      const channels = await this.getForumChannelsSafe();
+      res.json(channels);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  apiPublishDiscord = async (req, res) => {
+    if (!this.discordBot) {
+      return res.status(503).json({ error: 'Discord integration is not configured' });
+    }
+
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(404).json({ error: 'Not found' });
+    }
+
+    const item = await this.db.findById(new mongoose.Types.ObjectId(id));
+    if (!item) return res.status(404).json({ error: 'Not found' });
+
+    const { channel, tags = [] } = req.body;
+    if (!channel) return res.status(400).json({ error: 'channel is required' });
+
+    const thumbnailUrl = (item.thumbnail || '').trim();
+    const title = (item.name || '').trim();
+    if (!thumbnailUrl) return res.status(400).json({ error: 'Item has no thumbnail' });
+    if (!title) return res.status(400).json({ error: 'Item has no title' });
+
+    try {
+      const { thread } = await this.discordBot.createForumPost({
+        channelId: channel,
+        title,
+        content: thumbnailUrl,
+        tags,
+        createMissingTags: true,
+      });
+
+      if (thread?.id && item.url) {
+        await this.discordBot.sendThreadMessage(thread.id, item.url);
+      }
+
+      const threadUrl = thread?.id
+        ? `https://discord.com/channels/${this.discordBot.guildId}/${thread.id}`
+        : '';
+
+      await this.db.updateById(item._id, {
+        discordChannelId: channel,
+        discordThreadId: thread?.id || '',
+        discordThreadUrl: threadUrl,
+        published: true,
+      });
+
+      res.json({ success: true, threadUrl, threadId: thread?.id });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Failed to publish to Discord' });
+    }
+  }
+
   async scrapeData(url) {
     const data = youtubeScraper.scrapeData(url);
     return data;

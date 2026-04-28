@@ -16,8 +16,28 @@ router.get("/list/tracks", Controller.all_tracks_table);
 
 router.get("/list/albums", Controller.all_albums_table);
 
-router.get("/api/tags", Controller.getAllTags);
+// REST API
+router.get("/api/tracks", Controller.apiGetTracks);
+router.get("/api/tracks/:id", Controller.apiGetTrackById);
+router.post("/api/tracks", Controller.apiCreateTrack);
+router.put("/api/tracks/:id", Controller.apiUpdateTrack);
+router.delete("/api/tracks/:id", Controller.apiDeleteTrack);
+
+router.get("/api/albums", Controller.apiGetAlbums);
 router.get("/api/albums/by-url", Controller.getAlbumTagsByUrl);
+router.get("/api/albums/:id", Controller.apiGetAlbumById);
+router.put("/api/albums/:id", Controller.apiUpdateAlbum);
+router.delete("/api/albums/:id", Controller.apiDeleteAlbum);
+
+router.get("/api/tags", Controller.getAllTags);
+
+router.get("/api/items/:id", Controller.apiGetItemById);
+router.put("/api/items/:id", Controller.apiUpdateItem);
+
+router.get("/api/artists", Controller.apiGetArtists);
+
+router.get("/api/discord/channels", Controller.apiGetDiscordChannels);
+router.post("/api/discord/:id", Controller.apiPublishDiscord);
 
 router.get("/artists", Controller.artists_render);
 

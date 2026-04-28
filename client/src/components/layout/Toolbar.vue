@@ -1,18 +1,24 @@
 <script setup>
+import { computed } from 'vue'
 import { useTracksStore } from '../../stores/tracks'
-import { useRouter, useRoute } from 'vue-router'
+import { useAlbumsStore } from '../../stores/albums'
+import { useRouter } from 'vue-router'
 
 const props = defineProps({ type: String, view: String })
-const store = useTracksStore()
+const tracksStore = useTracksStore()
+const albumsStore = useAlbumsStore()
 const router = useRouter()
-const route = useRoute()
+
+const store = computed(() => props.type === 'album' ? albumsStore : tracksStore)
+
+function onSortChange() {
+  if (props.type === 'album') albumsStore.fetchAlbums()
+  else tracksStore.fetchTracks('track')
+}
 
 function toggleView() {
-  if (props.view === 'gallery') {
-    router.push(`/list/${props.type}s`)
-  } else {
-    router.push(`/${props.type}s`)
-  }
+  if (props.view === 'gallery') router.push(`/list/${props.type}s`)
+  else router.push(`/${props.type}s`)
 }
 </script>
 
@@ -20,7 +26,7 @@ function toggleView() {
   <div class="flex items-center gap-3 px-6 py-2 bg-[hsl(0,0%,10%)] border-t border-white/5">
     <select
       v-model="store.sort"
-      @change="store.fetchTracks(props.type)"
+      @change="onSortChange"
       class="bg-[hsl(0,0%,15%)] rounded px-2 py-1 text-sm"
     >
       <option value="desc">Newest</option>

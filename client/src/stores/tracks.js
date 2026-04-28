@@ -9,31 +9,49 @@ export const useTracksStore = defineStore('tracks', () => {
   const sort = ref('desc')
   const selectedTags = ref([])
   const loading = ref(false)
+  const error = ref(null)
 
   const totalPages = computed(() => Math.ceil(total.value / 50))
 
   async function fetchTracks(type = 'track') {
     loading.value = true
-    const { data } = await api.getTracks({
-      page: page.value,
-      sort: sort.value,
-      tags: selectedTags.value.join(','),
-      type,
-    })
-    items.value = data.tracks
-    total.value = data.total
-    loading.value = false
+    error.value = null
+    try {
+      const { data } = await api.getTracks({
+        page: page.value,
+        sort: sort.value,
+        tags: selectedTags.value.join(','),
+        type,
+      })
+      items.value = data.tracks
+      total.value = data.total
+    } catch (e) {
+      error.value = e?.response?.data?.error ?? 'Failed to load tracks'
+    } finally {
+      loading.value = false
+    }
   }
 
   async function addTrack(url) {
-    await api.createTrack(url)
-    await fetchTracks()
+    error.value = null
+    try {
+      await api.createTrack(url)
+      await fetchTracks()
+    } catch (e) {
+      error.value = e?.response?.data?.error ?? 'Failed to add track'
+      throw e
+    }
   }
 
   async function deleteTrack(id) {
-    await api.deleteTrack(id)
-    items.value = items.value.filter(t => t._id !== id)
+    try {
+      await api.deleteTrack(id)
+      items.value = items.value.filter(t => t._id !== id)
+    } catch (e) {
+      error.value = e?.response?.data?.error ?? 'Failed to delete track'
+      throw e
+    }
   }
 
-  return { items, total, page, sort, selectedTags, loading, totalPages, fetchTracks, addTrack, deleteTrack }
+  return { items, total, page, sort, selectedTags, loading, error, totalPages, fetchTracks, addTrack, deleteTrack }
 })
