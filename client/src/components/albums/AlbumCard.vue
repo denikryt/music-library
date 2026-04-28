@@ -12,12 +12,12 @@ const router = useRouter()
     <img
       v-if="album.thumbnail"
       :src="album.thumbnail"
-      :alt="album.title"
+      :alt="album.name"
       class="w-full aspect-square object-cover"
     />
     <div v-else class="w-full aspect-square bg-[hsl(0,0%,18%)]" />
     <div class="p-2">
-      <p class="text-sm font-medium truncate">{{ album.title }}</p>
+      <p class="text-sm font-medium truncate">{{ album.name }}</p>
       <p class="text-xs text-gray-400 truncate">{{ album.artist }}</p>
     </div>
     <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">

@@ -13,7 +13,7 @@ const loading = ref(true)
 
 onMounted(async () => {
   await tagsStore.fetchTags()
-  const { data } = await tracksApi.getTrackById(route.params.id)
+  const { data } = await tracksApi.getItemById(route.params.id)
   track.value = data
   loading.value = false
 })

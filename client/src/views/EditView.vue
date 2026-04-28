@@ -14,13 +14,13 @@ const loading = ref(true)
 
 onMounted(async () => {
   await tagsStore.fetchTags()
-  const { data } = await tracksApi.getTrackById(route.params.id)
+  const { data } = await tracksApi.getItemById(route.params.id)
   track.value = data
   loading.value = false
 })
 
 async function save(form) {
-  await tracksApi.updateTrack(route.params.id, form)
+  await tracksApi.updateItem(route.params.id, form)
   router.back()
 }
 </script>

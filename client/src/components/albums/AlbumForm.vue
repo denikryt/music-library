@@ -14,7 +14,7 @@ watch(() => props.album, (a) => { form.value = { ...a } })
   <div class="space-y-4">
     <div>
       <label class="block text-xs text-gray-400 mb-1">Title</label>
-      <input v-model="form.title" class="w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm" />
+      <input v-model="form.name" class="w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm" />
     </div>
     <div>
       <label class="block text-xs text-gray-400 mb-1">Artist</label>

@@ -13,7 +13,7 @@ const router = useRouter()
       <img v-if="track.thumbnail" :src="track.thumbnail" class="w-10 h-10 object-cover rounded" />
       <div v-else class="w-10 h-10 rounded bg-[hsl(0,0%,18%)]" />
     </td>
-    <td class="px-4 py-2 text-sm">{{ track.title }}</td>
+    <td class="px-4 py-2 text-sm">{{ track.name }}</td>
     <td class="px-4 py-2 text-sm text-gray-400">{{ track.artist }}</td>
     <td class="px-4 py-2">
       <div class="flex flex-wrap gap-1">
