@@ -1,42 +1,133 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import TagManager from '../tags/TagManager.vue'
+import { buildSpotifyEmbedUrl } from '../../utils/spotify.js'
 
-const props = defineProps({ track: Object, allTags: Array, albumTags: Array, saving: Boolean })
-const emit = defineEmits(['save', 'cancel'])
+const props = defineProps({
+  track: Object,
+  allTags: { type: Array, default: () => [] },
+  albumTags: { type: Array, default: () => [] },
+  saving: Boolean,
+  itemId: String,
+})
+const emit = defineEmits(['save', 'cancel', 'delete'])
 
 const form = ref({ ...props.track })
-
 watch(() => props.track, (t) => { form.value = { ...t } })
 
-function save() {
-  emit('save', form.value)
-}
+const isAlbum = computed(() => (form.value.type || '').toLowerCase().includes('album'))
+const spotifyEmbedUrl = computed(() => buildSpotifyEmbedUrl(form.value.url))
+
+const inputClass = 'w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-white/20'
+const textareaClass = 'w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-white/20 resize-y'
 </script>
 
 <template>
   <div class="space-y-4">
-    <div>
-      <label class="block text-xs text-gray-400 mb-1">Title</label>
-      <input v-model="form.name" class="w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm" />
+
+    <!-- Thumbnail preview -->
+    <div v-if="form.thumbnail" class="relative w-full">
+      <img :src="form.thumbnail" class="w-full rounded-lg object-cover max-h-64" />
     </div>
-    <div>
-      <label class="block text-xs text-gray-400 mb-1">Artist</label>
-      <input v-model="form.artist" class="w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm" />
-    </div>
-    <div>
-      <label class="block text-xs text-gray-400 mb-1">Tags</label>
-      <TagManager
-        v-model="form.tags"
-        :all-tags="allTags"
-        :album-tags="albumTags"
+
+    <!-- Spotify embed -->
+    <div v-if="spotifyEmbedUrl">
+      <iframe
+        :src="spotifyEmbedUrl"
+        width="100%"
+        height="152"
+        frameborder="0"
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+        loading="lazy"
+        class="rounded-xl"
       />
     </div>
-    <div class="flex gap-3">
-      <button @click="$emit('cancel')" :disabled="saving" class="flex-1 py-2 rounded bg-[hsl(0,0%,18%)] disabled:opacity-50">Cancel</button>
-      <button @click="save" :disabled="saving" class="flex-1 py-2 rounded bg-blue-600 hover:bg-blue-500 disabled:opacity-50">
-        {{ saving ? 'Saving...' : 'Save' }}
-      </button>
+
+    <!-- Name -->
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">Name</label>
+      <input v-model="form.name" :class="inputClass" />
     </div>
+
+    <!-- Artist -->
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">Artist</label>
+      <input v-model="form.artist" :class="inputClass" />
+    </div>
+
+    <!-- URL -->
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">URL</label>
+      <input v-model="form.url" :class="inputClass" />
+    </div>
+
+    <!-- Thumbnail URL -->
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">Thumbnail</label>
+      <input v-model="form.thumbnail" :class="inputClass" />
+    </div>
+
+    <!-- Album Name -->
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">Album name</label>
+      <input v-model="form.album_name" :class="inputClass" />
+    </div>
+
+    <!-- Album URL -->
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">Album URL</label>
+      <input v-model="form.album_url" :class="inputClass" />
+    </div>
+
+    <!-- Tags -->
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">Tags</label>
+      <TagManager v-model="form.tags" :all-tags="allTags" :album-tags="albumTags" />
+    </div>
+
+    <!-- Notes -->
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">Notes</label>
+      <textarea v-model="form.notes" :class="textareaClass" rows="4" placeholder="Add any notes or context..." />
+    </div>
+
+    <!-- Lyrics (tracks only) -->
+    <template v-if="!isAlbum">
+      <div>
+        <label class="block text-xs text-gray-400 mb-1">Lyrics</label>
+        <textarea v-model="form.lyrics" :class="textareaClass" rows="6" placeholder="Enter lyrics here..." />
+      </div>
+      <div>
+        <label class="block text-xs text-gray-400 mb-1">Lyrics Source</label>
+        <input v-model="form.lyrics_source" :class="inputClass" placeholder="e.g. https://lyrics.example.com" />
+      </div>
+    </template>
+
+    <!-- Actions -->
+    <div class="flex gap-3 pt-2">
+      <button
+        @click="$emit('cancel')"
+        :disabled="saving"
+        class="flex-1 py-2 rounded bg-[hsl(0,0%,18%)] hover:bg-[hsl(0,0%,24%)] text-sm disabled:opacity-50"
+      >Cancel</button>
+      <button
+        v-if="itemId"
+        @click="$emit('delete')"
+        :disabled="saving"
+        class="py-2 px-4 rounded bg-red-700/70 hover:bg-red-600 text-sm disabled:opacity-50"
+      >Delete</button>
+      <button
+        v-if="itemId"
+        @click="$router.push(`/post/${itemId}`)"
+        :disabled="saving"
+        class="py-2 px-4 rounded bg-[hsl(0,0%,18%)] hover:bg-[hsl(0,0%,24%)] text-sm disabled:opacity-50"
+      >Post</button>
+      <button
+        @click="$emit('save', form)"
+        :disabled="saving"
+        class="flex-1 py-2 rounded bg-blue-600 hover:bg-blue-500 text-sm disabled:opacity-50"
+      >{{ saving ? 'Saving...' : 'Save' }}</button>
+    </div>
+
   </div>
 </template>
