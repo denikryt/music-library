@@ -1,7 +1,14 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import * as api from '../api/tracks'
+import { toggleGalleryTagFilter } from '../utils/galleryTagFilter.js'
 
+/**
+ * Track catalog state for both gallery and table views.
+ *
+ * The store owns paging, sorting, and tag filters so every track-oriented view
+ * reflects the same currently active filter state.
+ */
 export const useTracksStore = defineStore('tracks', () => {
   const items = ref([])
   const total = ref(0)
@@ -14,6 +21,9 @@ export const useTracksStore = defineStore('tracks', () => {
 
   const totalPages = computed(() => Math.ceil(total.value / 50))
 
+  /**
+   * Load tracks through the real API using the current pagination/filter state.
+   */
   async function fetchTracks(type = 'track') {
     loading.value = true
     error.value = null
@@ -34,6 +44,9 @@ export const useTracksStore = defineStore('tracks', () => {
     }
   }
 
+  /**
+   * Add a track by URL and refresh the current track listing.
+   */
   async function addTrack(url) {
     error.value = null
     try {
@@ -45,6 +58,9 @@ export const useTracksStore = defineStore('tracks', () => {
     }
   }
 
+  /**
+   * Remove one track from both the backend and the current in-memory page.
+   */
   async function deleteTrack(id) {
     try {
       await api.deleteTrack(id)
@@ -55,5 +71,26 @@ export const useTracksStore = defineStore('tracks', () => {
     }
   }
 
-  return { items, total, page, sort, selectedTags, includeUntagged, loading, error, totalPages, fetchTracks, addTrack, deleteTrack }
+  /**
+   * Toggle one active tag filter in the same way the gallery chips behave.
+   */
+  function toggleSelectedTag(tag) {
+    selectedTags.value = toggleGalleryTagFilter(selectedTags.value, tag)
+  }
+
+  return {
+    items,
+    total,
+    page,
+    sort,
+    selectedTags,
+    includeUntagged,
+    loading,
+    error,
+    totalPages,
+    fetchTracks,
+    addTrack,
+    deleteTrack,
+    toggleSelectedTag,
+  }
 })

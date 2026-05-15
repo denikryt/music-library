@@ -15,13 +15,40 @@ const route = useRoute()
 
 const store = computed(() => props.type === 'album' ? albumsStore : tracksStore)
 
+/**
+ * Load the correct dataset for the current gallery mode.
+ */
 function fetch() {
   if (props.type === 'album') albumsStore.fetchAlbums()
   else tracksStore.fetchTracks('track')
 }
 
+/**
+ * Move gallery pagination through the currently active dataset.
+ */
 function onPageChange(p) {
   store.value.page = p
+  fetch()
+}
+
+/**
+ * Toggle one clicked tag chip and reload the gallery from page one.
+ *
+ * The track store owns the shared filter state so table and gallery views stay
+ * consistent when the user switches between them.
+ */
+function onToggleTrackTag(tag) {
+  tracksStore.toggleSelectedTag(tag)
+  tracksStore.page = 1
+  fetch()
+}
+
+/**
+ * Toggle one album tag chip and reload the current album gallery page set.
+ */
+function onToggleAlbumTag(tag) {
+  albumsStore.toggleSelectedTag(tag)
+  albumsStore.page = 1
   fetch()
 }
 
@@ -40,10 +67,22 @@ watch(() => route.path, fetch)
   </div>
   <div v-else class="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 p-6">
     <template v-if="props.type === 'album'">
-      <AlbumCard v-for="item in albumsStore.items" :key="item._id" :album="item" />
+      <AlbumCard
+        v-for="item in albumsStore.items"
+        :key="item._id"
+        :album="item"
+        :selected-tags="albumsStore.selectedTags"
+        @toggle-tag="onToggleAlbumTag"
+      />
     </template>
     <template v-else>
-      <TrackCard v-for="item in tracksStore.items" :key="item._id" :track="item" />
+      <TrackCard
+        v-for="item in tracksStore.items"
+        :key="item._id"
+        :track="item"
+        :selected-tags="tracksStore.selectedTags"
+        @toggle-tag="onToggleTrackTag"
+      />
     </template>
   </div>
   <Pagination

@@ -107,6 +107,36 @@ test("guest receives 401 on protected API routes and database remains unchanged"
   assert.equal(await models.Track.countDocuments({}), 0);
 });
 
+test("album API applies multi-tag filters for both guest and admin gallery consumers", async () => {
+  const server = app();
+
+  await models.Album.create([
+    {
+      url: "https://open.spotify.com/album/andes",
+      thumbnail: "https://example.com/andes.jpg",
+      type: "album",
+      name: "Andes Collection",
+      tags: ["Andean", "Bolivia"],
+    },
+    {
+      url: "https://open.spotify.com/album/bolivia",
+      thumbnail: "https://example.com/bolivia.jpg",
+      type: "album",
+      name: "Bolivia Only",
+      tags: ["Bolivia"],
+    },
+  ]);
+
+  const response = await request(server)
+    .get("/api/albums")
+    .query({ tags: ["Andean", "Bolivia"] });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.total, 1);
+  assert.equal(response.body.albums.length, 1);
+  assert.equal(response.body.albums[0].name, "Andes Collection");
+});
+
 test("invalid API login is rejected without creating a session", async () => {
   const server = app();
   const agent = request.agent(server);

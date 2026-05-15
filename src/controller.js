@@ -1346,8 +1346,12 @@ class formController {
   apiGetAlbums = async (req, res) => {
     try {
       const { page = 1, sort = 'desc' } = req.query;
+      const filters = this.parseTagFilters(req);
       let items = await this.db.getAllAlbums();
 
+      // Album gallery and album table reuse the same tag-filter semantics as
+      // tracks so guest and admin users can pivot on shared taxonomy.
+      items = this.applyTagFiltersToItems(items, filters);
       items = this.sortItemsByAddedAt(items, sort === 'asc' ? 'asc' : 'desc');
 
       const pageSize = 50;

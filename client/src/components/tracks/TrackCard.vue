@@ -1,36 +1,67 @@
 <script setup>
-import { ref } from 'vue'
-import { useTracksStore } from '../../stores/tracks'
-import { useAlbumsStore } from '../../stores/albums'
-import { useAuthStore } from '../../stores/auth'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { tagColor } from '../../utils/tagColor.js'
-import ConfirmDialog from '../ui/ConfirmDialog.vue'
+import { galleryTagStyle, isGalleryTagSelected } from '../../utils/galleryTagFilter.js'
 
-const props = defineProps({ track: Object })
-const tracksStore = useTracksStore()
-const albumsStore = useAlbumsStore()
-const authStore = useAuthStore()
+const props = defineProps({
+  track: Object,
+  selectedTags: { type: Array, default: () => [] },
+})
+const emit = defineEmits(['toggle-tag'])
 const router = useRouter()
-const confirmVisible = ref(false)
 
-async function doDelete() {
-  confirmVisible.value = false
-  try {
-    await tracksStore.deleteTrack(props.track._id)
-  } catch {
-    await albumsStore.deleteAlbum(props.track._id)
+/**
+ * Build a small style accessor so each chip can reflect active filter state.
+ */
+const tagStyles = computed(() => {
+  const styles = new Map()
+  for (const tag of props.track.tags || []) {
+    styles.set(
+      tag,
+      galleryTagStyle(tag, isGalleryTagSelected(props.selectedTags, tag)),
+    )
+  }
+  return styles
+})
+
+/**
+ * Open the edit screen from the gallery card body.
+ */
+function openEditForm() {
+  router.push(`/edit/${props.track._id}`)
+}
+
+/**
+ * Toggle one clicked tag without triggering the card-level navigation.
+ */
+function toggleTag(tag) {
+  emit('toggle-tag', tag)
+}
+
+/**
+ * Mirror button-like keyboard behavior for the clickable gallery card shell.
+ */
+function onCardKeydown(event) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    openEditForm()
   }
 }
 </script>
 
 <template>
-  <div class="bg-[hsl(0,0%,12%)] rounded-lg overflow-hidden group relative">
+  <div
+    role="button"
+    tabindex="0"
+    class="w-full cursor-pointer rounded-lg bg-[hsl(0,0%,12%)] overflow-hidden text-left transition hover:bg-[hsl(0,0%,14%)]"
+    @click="openEditForm"
+    @keydown="onCardKeydown"
+  >
     <img
       v-if="track.thumbnail"
       :src="track.thumbnail"
       :alt="track.name"
-      class="w-full aspect-square object-cover"
+      class="w-full aspect-square cursor-pointer object-cover"
     />
     <div v-else class="w-full aspect-square bg-[hsl(0,0%,18%)]" />
 
@@ -38,28 +69,14 @@ async function doDelete() {
       <p class="text-sm font-medium truncate">{{ track.name }}</p>
       <p class="text-xs text-gray-400 truncate">{{ track.artist }}</p>
       <div v-if="track.tags?.length" class="flex flex-wrap gap-1 pt-0.5">
-        <span
+        <button
           v-for="tag in track.tags" :key="tag"
-          :style="tagColor(tag)"
-          class="text-xs rounded px-1.5 py-0.5"
-        >{{ tag }}</span>
+          type="button"
+          :style="tagStyles.get(tag)"
+          class="cursor-pointer text-xs rounded px-1.5 py-0.5 transition hover:brightness-110"
+          @click.stop="toggleTag(tag)"
+        >{{ tag }}</button>
       </div>
     </div>
-
-    <div
-      v-if="authStore.authenticated"
-      class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2"
-    >
-      <button @click="router.push(`/edit/${track._id}`)" class="px-3 py-1.5 rounded bg-white/20 hover:bg-white/30 text-sm">Edit</button>
-      <button @click="router.push(`/post/${track._id}`)" class="px-3 py-1.5 rounded bg-purple-600/70 hover:bg-purple-600 text-sm">Post</button>
-      <button @click="confirmVisible = true" class="px-3 py-1.5 rounded bg-red-600/70 hover:bg-red-600 text-sm">Delete</button>
-    </div>
   </div>
-
-  <ConfirmDialog
-    message="Delete this item? This cannot be undone."
-    :visible="confirmVisible"
-    @confirm="doDelete"
-    @cancel="confirmVisible = false"
-  />
 </template>
