@@ -30,6 +30,60 @@ class formController {
     }
   }
 
+  /**
+   * Distinguish protected admin pages from the public read-only storefront.
+   */
+  isAdminViewRequest(req) {
+    return Boolean(req && req.adminView);
+  }
+
+  /**
+   * Detect whether a write request came from the protected admin HTML flow.
+   */
+  isAdminMutationRequest(req) {
+    return Boolean(req && typeof req.originalUrl === "string" && req.originalUrl.startsWith("/admin/"));
+  }
+
+  /**
+   * Build route paths for either the public storefront or the admin zone.
+   * Shared templates use this to avoid leaking edit links into guest pages.
+   */
+  buildViewPaths(item, req) {
+    const isAdminView = this.isAdminViewRequest(req);
+    const fallback = isAdminView
+      ? {
+        listViewPath: "/admin/list/tracks",
+        galleryViewPath: "/admin/tracks",
+        tracksNavPath: "/admin/tracks",
+        albumsNavPath: "/admin/albums",
+      }
+      : {
+        listViewPath: "/list/tracks",
+        galleryViewPath: "/tracks",
+        tracksNavPath: "/tracks",
+        albumsNavPath: "/albums",
+      };
+
+    if (!item || typeof item !== "object") {
+      return fallback;
+    }
+
+    const rawType = (item.type || "").toString().toLowerCase();
+    const normalizedType = rawType.includes("album") ? "albums" : "tracks";
+    const prefix = isAdminView ? "/admin" : "";
+
+    return {
+      listViewPath: `${prefix}/list/${normalizedType}`,
+      galleryViewPath: `${prefix}/${normalizedType}`,
+      tracksNavPath: `${prefix}/tracks`,
+      albumsNavPath: `${prefix}/albums`,
+      editPath: `${prefix}/edit/${item._id}`,
+      postMessagePath: `${prefix}/post_message/${item._id}`,
+      updatePath: `${prefix}/update/${item._id}`,
+      deletePath: `${prefix}/delete/${item._id}`,
+    };
+  }
+
   resolveNavPaths(item) {
     const fallback = {
       listViewPath: "/list/tracks",
@@ -376,6 +430,7 @@ class formController {
         pagination,
         selectedTags: filters.tags,
         includeUntagged: filters.includeUntagged,
+        isAdminView: this.isAdminViewRequest(req),
         ...toolbarSort,
         ...viewContext,
       });
@@ -389,7 +444,10 @@ class formController {
     console.log("ALL TRACKS");
     try {
       let tracks = await this.db.getAllTracks();
-      this.paginateAndRender(tracks, req, res, "gallery_view", { entityLabel: "Tracks" });
+      this.paginateAndRender(tracks, req, res, "gallery_view", {
+        entityLabel: "Tracks",
+        isAdminView: this.isAdminViewRequest(req),
+      });
     } catch (e) {
       console.log(e);
       res.status(500).send("Server error");
@@ -400,7 +458,10 @@ class formController {
     console.log("ALL ALBUMS");
     try {
       let albums = await this.db.getAllAlbums();
-      this.paginateAndRender(albums, req, res, "gallery_view", { entityLabel: "Albums" });
+      this.paginateAndRender(albums, req, res, "gallery_view", {
+        entityLabel: "Albums",
+        isAdminView: this.isAdminViewRequest(req),
+      });
     } catch (e) {
       console.log(e);
       res.status(500).send("Server error");
@@ -441,7 +502,7 @@ class formController {
 
       console.log("FORM RENDER ", element);
 
-      const navPaths = this.resolveNavPaths(element);
+      const navPaths = this.buildViewPaths(element, req);
       const entityLabel = this.getEntityLabel(element);
       const spotifyEmbedUrl = this.buildSpotifyEmbedUrl(element?.url);
       const isAlbum = this.isAlbumType(element);
@@ -451,6 +512,7 @@ class formController {
         entityLabel,
         spotifyEmbedUrl,
         isAlbum,
+        isAdminView: this.isAdminViewRequest(req),
         ...navPaths,
       });
     } catch (e) {
@@ -587,7 +649,7 @@ class formController {
       }
 
       const forumChannels = await this.getForumChannelsSafe();
-      const navPaths = this.resolveNavPaths(element);
+      const navPaths = this.buildViewPaths(element, req);
       const entityLabel = this.getEntityLabel(element);
       const isPublished = Boolean(
         (element && (element.published || element.Published)) ||
@@ -602,7 +664,8 @@ class formController {
         entityLabel,
         forumChannels,
         selectedChannelId: element.discordChannelId || element.channelId || "",
-        publishAction: `/post_message/${element._id}`,
+        publishAction: navPaths.postMessagePath,
+        isAdminView: this.isAdminViewRequest(req),
         ...navPaths,
       });
     } catch (err) {
@@ -861,7 +924,7 @@ class formController {
         console.warn(`Failed to persist Discord metadata for ${id}:`, updateErr.message);
       }
 
-      const navPaths = this.resolveNavPaths(item);
+      const navPaths = this.buildViewPaths(item, { adminView: true });
       const redirectPath = (navPaths && navPaths.listViewPath) ? navPaths.listViewPath : "/list/tracks";
       console.log(`Published Discord thread ${thread?.id || ""} for item ${id} — redirecting to ${redirectPath}`);
       res.redirect(redirectPath);
@@ -953,7 +1016,10 @@ class formController {
         return res.json({ success: true, message: "Changes were done" });
       }
 
-      res.redirect("/tracks");
+      const navPaths = this.buildViewPaths(updatedDoc.updatedDoc, {
+        adminView: this.isAdminMutationRequest(req),
+      });
+      res.redirect(navPaths.galleryViewPath || "/tracks");
     } catch (e) {
       console.error("Error updating document:", e);
       const wantsJson = req.xhr ||
@@ -1008,7 +1074,8 @@ class formController {
       } else {
         console.log(logPrefix, "Successfully deleted document", { id, type: deletedType });
       }
-      res.redirect("/");
+      const redirectPath = this.isAdminMutationRequest(req) ? "/admin/tracks" : "/";
+      res.redirect(redirectPath);
     } catch (err) {
       console.error(logPrefix, "Error deleting document", {
         id,
@@ -1454,10 +1521,15 @@ class formController {
 
   async serveCSS(req, res) {
     const filename = req.params.filename;
-    const filePath = path.join(__dirname, "../../public", filename);
+
+    // Server-rendered Handlebars pages still load legacy CSS through this
+    // route, so the file lookup must stay anchored to this repository's
+    // `public/` directory rather than the caller's working directory.
+    const filePath = path.join(__dirname, "../public", filename);
     fs.readFile(filePath, (err, data) => {
       if (err) {
         console.error(err);
+        res.status(404).send("Stylesheet not found");
         return;
       }
       res.setHeader("Content-Type", "text/css");

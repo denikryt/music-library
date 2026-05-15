@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useTracksStore } from '../../stores/tracks'
 import { useAlbumsStore } from '../../stores/albums'
+import { useAuthStore } from '../../stores/auth'
 import { useRouter } from 'vue-router'
 import { tagColor } from '../../utils/tagColor.js'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
@@ -11,6 +12,7 @@ const emit = defineEmits(['filter-tag'])
 
 const tracksStore = useTracksStore()
 const albumsStore = useAlbumsStore()
+const authStore = useAuthStore()
 const router = useRouter()
 const confirmVisible = ref(false)
 
@@ -71,7 +73,7 @@ async function doDelete() {
     </td>
 
     <!-- Actions -->
-    <td class="px-4 py-2 text-right whitespace-nowrap">
+    <td v-if="authStore.authenticated" class="px-4 py-2 text-right whitespace-nowrap">
       <button @click="router.push(`/edit/${track._id}`)" class="text-sm mr-2 text-blue-400 hover:text-blue-300">Edit</button>
       <button @click="router.push(`/post/${track._id}`)" class="text-sm mr-2 text-purple-400 hover:text-purple-300">Publish</button>
       <button @click="confirmVisible = true" class="text-sm text-red-400 hover:text-red-300">Delete</button>

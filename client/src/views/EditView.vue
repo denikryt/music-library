@@ -76,7 +76,7 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <div class="max-w-xl mx-auto p-6">
+  <div class="mx-auto max-w-7xl p-6">
     <div v-if="loading" class="text-gray-400">Loading...</div>
     <p v-else-if="error && !item" class="text-red-400 text-sm">{{ error }}</p>
     <template v-else-if="item">

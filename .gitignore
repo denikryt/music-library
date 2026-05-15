@@ -8,3 +8,5 @@ package.json
 /.venv
 plans/
 .claude/
+AGENTS.md
+.playwright-mcp/

@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useTracksStore } from '../../stores/tracks'
 import { useAlbumsStore } from '../../stores/albums'
+import { useAuthStore } from '../../stores/auth'
 import { useRouter } from 'vue-router'
 import { tagColor } from '../../utils/tagColor.js'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
@@ -9,6 +10,7 @@ import ConfirmDialog from '../ui/ConfirmDialog.vue'
 const props = defineProps({ track: Object })
 const tracksStore = useTracksStore()
 const albumsStore = useAlbumsStore()
+const authStore = useAuthStore()
 const router = useRouter()
 const confirmVisible = ref(false)
 
@@ -44,7 +46,10 @@ async function doDelete() {
       </div>
     </div>
 
-    <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
+    <div
+      v-if="authStore.authenticated"
+      class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2"
+    >
       <button @click="router.push(`/edit/${track._id}`)" class="px-3 py-1.5 rounded bg-white/20 hover:bg-white/30 text-sm">Edit</button>
       <button @click="router.push(`/post/${track._id}`)" class="px-3 py-1.5 rounded bg-purple-600/70 hover:bg-purple-600 text-sm">Post</button>
       <button @click="confirmVisible = true" class="px-3 py-1.5 rounded bg-red-600/70 hover:bg-red-600 text-sm">Delete</button>

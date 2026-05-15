@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useTracksStore } from '../stores/tracks'
 import { useAlbumsStore } from '../stores/albums'
 import { useTagsStore } from '../stores/tags'
+import { useAuthStore } from '../stores/auth'
 import TrackRow from '../components/tracks/TrackRow.vue'
 import Toolbar from '../components/layout/Toolbar.vue'
 import Pagination from '../components/layout/Pagination.vue'
@@ -12,6 +13,7 @@ const props = defineProps({ type: String })
 const tracksStore = useTracksStore()
 const albumsStore = useAlbumsStore()
 const tagsStore = useTagsStore()
+const authStore = useAuthStore()
 const route = useRoute()
 
 const store = computed(() => props.type === 'album' ? albumsStore : tracksStore)
@@ -102,7 +104,7 @@ watch(() => route.path, fetch)
             <th class="px-4 py-2">Artist</th>
             <th v-if="isTrack" class="px-4 py-2">Album</th>
             <th class="px-4 py-2">Published</th>
-            <th class="px-4 py-2"></th>
+            <th v-if="authStore.authenticated" class="px-4 py-2"></th>
           </tr>
         </thead>
         <tbody>

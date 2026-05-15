@@ -1,9 +1,11 @@
 <script setup>
 import { useAlbumsStore } from '../../stores/albums'
+import { useAuthStore } from '../../stores/auth'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({ album: Object })
 const store = useAlbumsStore()
+const authStore = useAuthStore()
 const router = useRouter()
 </script>
 
@@ -20,7 +22,10 @@ const router = useRouter()
       <p class="text-sm font-medium truncate">{{ album.name }}</p>
       <p class="text-xs text-gray-400 truncate">{{ album.artist }}</p>
     </div>
-    <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
+    <div
+      v-if="authStore.authenticated"
+      class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2"
+    >
       <button
         @click="router.push(`/edit/${album._id}`)"
         class="px-3 py-1.5 rounded bg-white/20 hover:bg-white/30 text-sm"
