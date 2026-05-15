@@ -65,7 +65,7 @@ watch(() => route.path, fetch)
   <div v-else-if="store.items.length === 0" class="flex items-center justify-center py-20 text-gray-500">
     No items found
   </div>
-  <div v-else class="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 p-6">
+  <div v-else class="grid grid-cols-2 gap-2 p-2 sm:gap-4 sm:p-6 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
     <template v-if="props.type === 'album'">
       <AlbumCard
         v-for="item in albumsStore.items"

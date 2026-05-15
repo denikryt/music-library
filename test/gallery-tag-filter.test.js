@@ -47,3 +47,13 @@ test("selected gallery tags render with stronger contrast than idle tags", async
   assert.match(idleStyle.background, /18%\)$/);
   assert.match(selectedStyle.background, /44%\)$/);
 });
+
+test("gallery card navigation targets read-only view for guests and edit view for admins", async () => {
+  const moduleUrl = pathToFileURL(
+    path.join(__dirname, "../client/src/utils/itemCardNavigation.js"),
+  ).href;
+  const { buildGalleryItemPath } = await import(moduleUrl);
+
+  assert.equal(buildGalleryItemPath("abc123", false), "/view/abc123");
+  assert.equal(buildGalleryItemPath("abc123", true), "/edit/abc123");
+});

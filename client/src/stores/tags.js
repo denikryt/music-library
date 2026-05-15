@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import axios from 'axios'
+import { apiClient } from '../api/http.js'
 
 export const useTagsStore = defineStore('tags', () => {
   const tags = ref([])
@@ -9,7 +9,7 @@ export const useTagsStore = defineStore('tags', () => {
   async function fetchTags() {
     error.value = null
     try {
-      const { data } = await axios.get('/api/tags')
+      const { data } = await apiClient.get('/tags')
       tags.value = data
     } catch (e) {
       error.value = e?.response?.data?.error ?? 'Failed to load tags'

@@ -1,10 +1,7 @@
-import axios from 'axios'
+import { apiClient, rootClient } from './http.js'
 
-const api = axios.create({ baseURL: '/api' })
-const root = axios.create({ baseURL: '/' })
-
-export const getChannels = () => api.get('/discord/channels')
-export const getChannelTags = (channelId) => root.get(`/discord/channel/${channelId}/tags`)
+export const getChannels = () => apiClient.get('/discord/channels')
+export const getChannelTags = (channelId) => rootClient.get(`/discord/channel/${channelId}/tags`)
 export const getThreadTags = (threadId, channelId) =>
-  root.get(`/discord/thread/${threadId}/tags`, { params: channelId ? { channelId } : undefined })
-export const postMessage = (id, data) => api.post(`/discord/${id}`, data)
+  rootClient.get(`/discord/thread/${threadId}/tags`, { params: channelId ? { channelId } : undefined })
+export const postMessage = (id, data) => apiClient.post(`/discord/${id}`, data)

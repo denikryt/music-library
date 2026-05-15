@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import axios from 'axios'
+import { apiClient } from '../api/http.js'
 
 const artists = ref([])
 const loading = ref(true)
@@ -8,7 +8,7 @@ const error = ref(null)
 
 onMounted(async () => {
   try {
-    const { data } = await axios.get('/api/artists')
+    const { data } = await apiClient.get('/artists')
     artists.value = data
   } catch {
     error.value = 'Failed to load artists'

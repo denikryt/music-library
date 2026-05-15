@@ -1,7 +1,9 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '../../stores/auth'
 import { galleryTagStyle, isGalleryTagSelected } from '../../utils/galleryTagFilter.js'
+import { buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 
 const props = defineProps({
   album: Object,
@@ -9,6 +11,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['toggle-tag'])
 const router = useRouter()
+const authStore = useAuthStore()
 
 /**
  * Compute chip styles so selected album tags keep their original hue but read
@@ -26,10 +29,15 @@ const tagStyles = computed(() => {
 })
 
 /**
+ * Compute the correct album detail route for guest and admin viewers.
+ */
+const detailPath = computed(() => buildGalleryItemPath(props.album._id, authStore.authenticated))
+
+/**
  * Open the shared edit screen directly from one album card click.
  */
 function openEditForm() {
-  router.push(`/edit/${props.album._id}`)
+  router.push(detailPath.value)
 }
 
 /**

@@ -1,7 +1,9 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '../../stores/auth'
 import { galleryTagStyle, isGalleryTagSelected } from '../../utils/galleryTagFilter.js'
+import { buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 
 const props = defineProps({
   track: Object,
@@ -9,6 +11,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['toggle-tag'])
 const router = useRouter()
+const authStore = useAuthStore()
 
 /**
  * Build a small style accessor so each chip can reflect active filter state.
@@ -25,10 +28,15 @@ const tagStyles = computed(() => {
 })
 
 /**
+ * Compute the correct detail route for the current viewer role.
+ */
+const detailPath = computed(() => buildGalleryItemPath(props.track._id, authStore.authenticated))
+
+/**
  * Open the edit screen from the gallery card body.
  */
 function openEditForm() {
-  router.push(`/edit/${props.track._id}`)
+  router.push(detailPath.value)
 }
 
 /**

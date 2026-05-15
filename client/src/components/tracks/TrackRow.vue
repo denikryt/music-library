@@ -33,12 +33,16 @@ async function doDelete() {
     <!-- Thumbnail -->
     <td class="px-4 py-2 w-14">
       <a v-if="track.url" :href="track.url" target="_blank" rel="noopener noreferrer">
-        <img v-if="track.thumbnail" :src="track.thumbnail" class="w-10 h-10 object-cover rounded hover:opacity-80 transition" />
-        <div v-else class="w-10 h-10 rounded bg-[hsl(0,0%,18%)]" />
+        <div v-if="track.thumbnail" class="w-10 aspect-square overflow-hidden rounded bg-[hsl(0,0%,18%)]">
+          <img :src="track.thumbnail" class="block h-full w-full object-cover hover:opacity-80 transition" />
+        </div>
+        <div v-else class="w-10 aspect-square rounded bg-[hsl(0,0%,18%)]" />
       </a>
       <template v-else>
-        <img v-if="track.thumbnail" :src="track.thumbnail" class="w-10 h-10 object-cover rounded" />
-        <div v-else class="w-10 h-10 rounded bg-[hsl(0,0%,18%)]" />
+        <div v-if="track.thumbnail" class="w-10 aspect-square overflow-hidden rounded bg-[hsl(0,0%,18%)]">
+          <img :src="track.thumbnail" class="block h-full w-full object-cover" />
+        </div>
+        <div v-else class="w-10 aspect-square rounded bg-[hsl(0,0%,18%)]" />
       </template>
     </td>
 

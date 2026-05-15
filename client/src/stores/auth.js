@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import axios from 'axios'
+import { apiClient } from '../api/http.js'
 
 /**
  * Client-side auth visibility store.
@@ -21,7 +21,7 @@ export const useAuthStore = defineStore('auth', () => {
    */
   async function fetchSession() {
     try {
-      const { data } = await axios.get('/api/auth/session')
+      const { data } = await apiClient.get('/auth/session')
       authenticated.value = Boolean(data?.authenticated)
       user.value = data?.user ?? null
     } catch {
@@ -39,7 +39,7 @@ export const useAuthStore = defineStore('auth', () => {
    * land after login without duplicating backend safety rules.
    */
   async function login(credentials) {
-    const { data } = await axios.post('/api/auth/login', credentials)
+    const { data } = await apiClient.post('/auth/login', credentials)
     authenticated.value = Boolean(data?.authenticated)
     user.value = data?.user ?? null
     loaded.value = true
@@ -53,7 +53,7 @@ export const useAuthStore = defineStore('auth', () => {
    * session is gone, which keeps admin controls aligned with backend reality.
    */
   async function logout() {
-    const { data } = await axios.post('/api/auth/logout')
+    const { data } = await apiClient.post('/auth/logout')
     authenticated.value = Boolean(data?.authenticated)
     user.value = data?.user ?? null
     loaded.value = true
