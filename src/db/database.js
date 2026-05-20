@@ -1,13 +1,21 @@
-const { Track, Album } = require("../models.js");
+const { Track, Album, Review } = require("../models.js");
 const mongoConnection = require("./mongoConnection");
 require('dotenv').config();
 
+/**
+ * Thin database facade for the current collections used by the application.
+ *
+ * Stage 1 adds `review` as a first-class collection so shared helpers can find
+ * and update pending items without callers hardcoding collection-specific logic.
+ */
 class DataBase {
     constructor(dbName) {
         this.connection = mongoConnection;
         this.dbName = dbName;
         this.trackModel = Track;
         this.albumModel = Album;
+        this.reviewModel = Review;
+        this.trackCollection = this.trackModel;
     }
 
     async connect() {
@@ -62,12 +70,25 @@ class DataBase {
         }
     }
 
+    async getAllReview() {
+        try {
+            const reviewItems = await this.reviewModel.find({}).lean();
+            return reviewItems;
+        } catch (error) {
+            console.error(error);
+            throw new Error("Failed to fetch review items");
+        }
+    }
+
     async findById(id) {
-        // Search for a document by its ID in both collections
+        // Search for a document by its ID in the working collections, including
+        // review, so callers can stay collection-agnostic.
         try {
             let doc = await this.trackModel.findById(id).lean();
             if (doc) return doc;
             doc = await this.albumModel.findById(id).lean();
+            if (doc) return doc;
+            doc = await this.reviewModel.findById(id).lean();
             return doc;
         } catch (error) {
             console.error(error);
@@ -79,8 +100,7 @@ class DataBase {
         const models = [
             { name: "track", model: this.trackModel },
             { name: "album", model: this.albumModel },
-            // add future types here easily, e.g.:
-            // { name: "artist", model: this.artistModel },
+            { name: "review", model: this.reviewModel },
         ];
 
         let updatedDoc = null;

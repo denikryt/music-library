@@ -9,16 +9,19 @@
 const { model, mongoose } = require("mongoose");
 const config = require("../config.js");
 
-const trackCollection = config.MONGODB_COLLECTION_TRACKS_SPOTIFY;
+const trackCollection = config.MONGODB_COLLECTION_TRACKS;
 const albumCollection = config.MONGODB_COLLECTION_ALBUMS;
+const reviewCollection = config.MONGODB_COLLECTION_REVIEW;
 const userCollection = config.MONGODB_COLLECTION_USERS;
 
 /**
- * Track documents are stored in the current working tracks collection.
- * The schema mirrors the existing application fields so auth work does not
- * reshape the music data model.
+ * Build the normalized shared music schema used by tracks and review items.
+ *
+ * Review documents need the same editable/readable shape as working tracks so
+ * the migration does not force the UI into a separate legacy data contract.
  */
-const trackSchema = new mongoose.Schema({
+function createNormalizedTrackShape() {
+  return {
   url: { type: String, required: true },
   thumbnail: { type: String, required: true },
   type: { type: String, required: true },
@@ -35,7 +38,15 @@ const trackSchema = new mongoose.Schema({
   discordChannelId: { type: String, default: "" },
   discordThreadId: { type: String, default: "" },
   discordThreadUrl: { type: String, default: "" },
-}, { collection: trackCollection });
+  source: { type: String, default: "" },
+  }
+}
+
+/**
+ * Track documents are stored in the current working tracks collection.
+ * The schema mirrors the normalized working shape that the application edits.
+ */
+const trackSchema = new mongoose.Schema(createNormalizedTrackShape(), { collection: trackCollection });
 
 /**
  * Album documents keep the existing read/write shape used by the UI.
@@ -53,7 +64,21 @@ const albumSchema = new mongoose.Schema({
   discordChannelId: { type: String, default: "" },
   discordThreadId: { type: String, default: "" },
   discordThreadUrl: { type: String, default: "" },
+  source: { type: String, default: "" },
 }, { collection: albumCollection });
+
+/**
+ * Review documents keep the normalized music shape plus queue-specific fields.
+ *
+ * Stage 1 intentionally avoids a separate legacy schema so future review UI can
+ * reuse the current edit/detail components without field translation.
+ */
+const reviewSchema = new mongoose.Schema({
+  ...createNormalizedTrackShape(),
+  review_required: { type: Boolean, default: true },
+  review_status: { type: String, default: "pending" },
+  review_notes: { type: String, default: "" },
+}, { collection: reviewCollection });
 
 /**
  * User documents back the admin-only auth layer.
@@ -71,10 +96,12 @@ const userSchema = new mongoose.Schema({
 
 const Track = mongoose.models.Track || model("Track", trackSchema);
 const Album = mongoose.models.Album || model("Album", albumSchema);
+const Review = mongoose.models.Review || model("Review", reviewSchema);
 const User = mongoose.models.User || model("User", userSchema);
 
 module.exports = {
   Track,
   Album,
+  Review,
   User,
 };
