@@ -1625,6 +1625,15 @@ class formController {
       if (!mongoose.Types.ObjectId.isValid(id)) {
         return res.status(404).json({ error: 'Not found' });
       }
+
+      // Keep the generic item update path limited to confirmed collections.
+      // Review now has its own explicit endpoint and should not mutate through
+      // the shared fallback route because that would hide collection bugs.
+      const reviewDoc = await this.db.findReviewById(id);
+      if (reviewDoc) {
+        return res.status(409).json({ error: 'Use the review update endpoint for review items' });
+      }
+
       const data = this.normalizeMutableItemPayload(req.body);
       const { updatedDoc } = await this.db.updateById(id, data);
       res.json(updatedDoc);

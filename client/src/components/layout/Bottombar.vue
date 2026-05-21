@@ -1,19 +1,14 @@
 <script setup>
-import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { useAuthStore } from '../../stores/auth'
 
 const route = useRoute()
-const authStore = useAuthStore()
 
-const tabs = computed(() => [
+const tabs = [
   { label: 'Tracks', to: '/tracks', match: ['/tracks', '/list/tracks'] },
   { label: 'Albums', to: '/albums', match: ['/albums', '/list/albums'] },
-  ...(authStore.authenticated
-    ? [{ label: 'Review', to: '/review', match: ['/review', '/list/review'] }]
-    : []),
+  { label: 'Review', to: '/review', match: ['/review', '/list/review'] },
   { label: 'Artists', to: '/artists', match: ['/artists'] },
-])
+]
 
 function isActive(tab) {
   return tab.match.some(p => route.path === p)

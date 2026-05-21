@@ -14,6 +14,16 @@ export const useAuthStore = defineStore('auth', () => {
   const loaded = ref(false)
 
   /**
+   * Clear the locally visible session state after logout or unauthorized
+   * recovery so admin-only controls disappear without a hard refresh.
+   */
+  function clearSessionState() {
+    authenticated.value = false
+    user.value = null
+    loaded.value = true
+  }
+
+  /**
    * Mirror the current server session into client-visible auth state.
    *
    * The SPA never trusts stale local state for admin controls because the
@@ -25,8 +35,7 @@ export const useAuthStore = defineStore('auth', () => {
       authenticated.value = Boolean(data?.authenticated)
       user.value = data?.user ?? null
     } catch {
-      authenticated.value = false
-      user.value = null
+      clearSessionState()
     } finally {
       loaded.value = true
     }
@@ -60,5 +69,5 @@ export const useAuthStore = defineStore('auth', () => {
     return data
   }
 
-  return { authenticated, user, loaded, fetchSession, login, logout }
+  return { authenticated, user, loaded, clearSessionState, fetchSession, login, logout }
 })

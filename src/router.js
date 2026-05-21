@@ -21,6 +21,8 @@ function createRouter({ requireAdmin, authController }) {
   router.get("/api/albums", Controller.apiGetAlbums);
   router.get("/api/albums/by-url", Controller.getAlbumTagsByUrl);
   router.get("/api/albums/:id", Controller.apiGetAlbumById);
+  router.get("/api/review", Controller.apiGetReview);
+  router.get("/api/review/:id", Controller.apiGetReviewById);
   router.post("/api/auth/login", authController.login);
   router.post("/api/auth/logout", authController.logout);
   router.get("/api/auth/session", authController.getSession);
@@ -32,8 +34,6 @@ function createRouter({ requireAdmin, authController }) {
   router.post("/api/tracks", requireAdmin, Controller.apiCreateTrack);
   router.put("/api/tracks/:id", requireAdmin, Controller.apiUpdateTrack);
   router.delete("/api/tracks/:id", requireAdmin, Controller.apiDeleteTrack);
-  router.get("/api/review", requireAdmin, Controller.apiGetReview);
-  router.get("/api/review/:id", requireAdmin, Controller.apiGetReviewById);
   router.put("/api/review/:id", requireAdmin, Controller.apiUpdateReview);
   router.post("/api/review/:id/approve-track", requireAdmin, Controller.apiApproveReviewAsTrack);
   router.post("/api/review/:id/approve-album", requireAdmin, Controller.apiApproveReviewAsAlbum);

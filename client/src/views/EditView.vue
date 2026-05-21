@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTagsStore } from '../stores/tags'
 import { useReviewStore } from '../stores/review'
+import { useAuthStore } from '../stores/auth'
 import ReadOnlyItemDetails from '../components/items/ReadOnlyItemDetails.vue'
 import TrackForm from '../components/tracks/TrackForm.vue'
 import Toast from '../components/ui/Toast.vue'
@@ -20,6 +21,7 @@ const route = useRoute()
 const router = useRouter()
 const tagsStore = useTagsStore()
 const reviewStore = useReviewStore()
+const authStore = useAuthStore()
 
 const item = ref(null)
 const loading = ref(true)
@@ -32,12 +34,19 @@ const confirmVisible = ref(false)
 
 const isAlbum = computed(() => item.value?.type?.toLowerCase().includes('album'))
 const isReviewCollection = computed(() => props.collection === 'review')
-const viewTitle = computed(() => props.readOnly ? 'Item details' : 'Edit item')
-const viewSubtitle = computed(() => props.readOnly
-  ? 'Read-only guest view of the selected library item.'
-  : isReviewCollection.value
+const effectiveReadOnly = computed(() => props.readOnly || (isReviewCollection.value && !authStore.authenticated))
+const viewTitle = computed(() => effectiveReadOnly.value ? 'Item details' : 'Edit item')
+const viewSubtitle = computed(() => {
+  if (effectiveReadOnly.value && isReviewCollection.value) {
+    return 'Read-only view of the selected review queue item.'
+  }
+  if (effectiveReadOnly.value) {
+    return 'Read-only guest view of the selected library item.'
+  }
+  return isReviewCollection.value
     ? 'Review queue editing mode with approval controls.'
-    : 'Admin editing mode with full mutation controls.')
+    : 'Admin editing mode with full mutation controls.'
+})
 
 /**
  * Surface save state to admins without affecting the guest-only detail mode.
@@ -53,14 +62,14 @@ onMounted(async () => {
       : tracksApi.getItemById(route.params.id)
 
     const tasks = [primaryRequest]
-    if (!props.readOnly) {
+    if (!effectiveReadOnly.value) {
       tasks.push(tagsStore.fetchTags())
     }
 
     const [{ data }] = await Promise.all(tasks)
     item.value = data
 
-    if (!props.readOnly && data.album_url && !data.album_url.toLowerCase().includes('unknown')) {
+    if (!effectiveReadOnly.value && data.album_url && !data.album_url.toLowerCase().includes('unknown')) {
       try {
         const { data: album } = await albumsApi.getAlbumByUrl(data.album_url)
         albumTags.value = album?.tags ?? []
@@ -150,12 +159,12 @@ async function approveAsAlbum() {
     <p v-else-if="error && !item" class="text-red-400 text-sm">{{ error }}</p>
     <template v-else-if="item">
       <div class="mb-6">
-        <p class="text-xs uppercase tracking-[0.25em] text-gray-500">{{ props.readOnly ? 'Guest view' : 'Admin view' }}</p>
+        <p class="text-xs uppercase tracking-[0.25em] text-gray-500">{{ effectiveReadOnly ? 'Guest view' : 'Admin view' }}</p>
         <h1 class="mt-2 text-2xl font-semibold text-white">{{ viewTitle }}</h1>
         <p class="mt-2 text-sm text-gray-400">{{ viewSubtitle }}</p>
       </div>
       <ReadOnlyItemDetails
-        v-if="props.readOnly"
+        v-if="effectiveReadOnly"
         :item="item"
       />
       <TrackForm
@@ -166,7 +175,7 @@ async function approveAsAlbum() {
         :all-tags="tagsStore.tags"
         :album-tags="isAlbum ? [] : albumTags"
         :saving="saving"
-        :read-only="props.readOnly"
+        :read-only="effectiveReadOnly"
         @save="save"
         @cancel="router.back()"
         @delete="confirmVisible = true"
@@ -177,7 +186,7 @@ async function approveAsAlbum() {
   </div>
 
   <ConfirmDialog
-    v-if="!props.readOnly"
+    v-if="!effectiveReadOnly"
     message="Delete this item? This cannot be undone."
     :visible="confirmVisible"
     @confirm="confirmDelete"
@@ -185,7 +194,7 @@ async function approveAsAlbum() {
   />
 
   <Toast
-    v-if="!props.readOnly"
+    v-if="!effectiveReadOnly"
     :message="toast.message"
     :type="toast.type"
     :visible="toast.visible"

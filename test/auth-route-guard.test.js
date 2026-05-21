@@ -78,3 +78,22 @@ test("unauthenticated users are redirected to login for admin routes", async () 
 
   assert.deepEqual(outcome, { path: "/login", query: { next: "/edit/123" } });
 });
+
+test("guest users can access public review routes without a login redirect", async () => {
+  const { createAuthRouteGuard } = await loadAuthRouteGuardModule();
+
+  const authStore = {
+    loaded: true,
+    authenticated: false,
+    async fetchSession() {
+      throw new Error("should not be called");
+    },
+  };
+  const guard = createAuthRouteGuard(authStore);
+
+  const listOutcome = await guard({ path: "/review", fullPath: "/review", meta: {} });
+  const detailOutcome = await guard({ path: "/review/abc123", fullPath: "/review/abc123", meta: {} });
+
+  assert.equal(listOutcome, true);
+  assert.equal(detailOutcome, true);
+});

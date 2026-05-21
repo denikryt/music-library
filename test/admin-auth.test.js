@@ -143,9 +143,6 @@ test("admin can read, update, and approve review items through the dedicated rev
   const server = app();
   const agent = request.agent(server);
 
-  const blockedGuestResponse = await agent.get("/api/review");
-  assert.equal(blockedGuestResponse.status, 401);
-
   await authService.createAdmin({
     username: "admin",
     password: "secret-password",
@@ -213,6 +210,27 @@ test("admin can read, update, and approve review items through the dedicated rev
     artist: "Existing Album Artist",
   });
 
+  const publicListResponse = await agent
+    .get("/api/review")
+    .query({ tags: ["Andean", "Bolivia"] });
+  assert.equal(publicListResponse.status, 200);
+  assert.equal(publicListResponse.body.total, 1);
+  assert.equal(publicListResponse.body.review[0]._id, String(reviewTrack._id));
+
+  const publicItemResponse = await agent.get(`/api/review/${reviewTrack._id}`);
+  assert.equal(publicItemResponse.status, 200);
+  assert.equal(publicItemResponse.body.name, "Pending Review Track");
+
+  const guestUpdateResponse = await agent
+    .put(`/api/review/${reviewTrack._id}`)
+    .send({ name: "Blocked Guest Review Update" });
+  assert.equal(guestUpdateResponse.status, 401);
+
+  const guestApproveResponse = await agent
+    .post(`/api/review/${reviewTrack._id}/approve-track`)
+    .send({});
+  assert.equal(guestApproveResponse.status, 401);
+
   const loginResponse = await agent
     .post("/api/auth/login")
     .send({ username: "admin", password: "secret-password" });
@@ -240,6 +258,11 @@ test("admin can read, update, and approve review items through the dedicated rev
   assert.equal(updateResponse.status, 200);
   assert.equal(updateResponse.body.name, "Updated Review Track");
   assert.deepEqual(updateResponse.body.tags, ["Andean"]);
+
+  const genericUpdateResponse = await agent
+    .put(`/api/items/${reviewTrack._id}`)
+    .send({ name: "Wrong Generic Review Update" });
+  assert.equal(genericUpdateResponse.status, 409);
 
   const unchangedTracksCount = await models.Track.countDocuments({
     name: "Updated Review Track",
