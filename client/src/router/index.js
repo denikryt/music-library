@@ -19,10 +19,10 @@ const router = createRouter({
     { path: '/list/tracks', component: TableView, props: { type: 'track' } },
     { path: '/list/albums', component: TableView, props: { type: 'album' } },
     { path: '/list/review', component: TableView, props: { type: 'review' } },
-    { path: '/view/:id', component: EditView, props: { readOnly: true } },
-    { path: '/edit/:id', component: EditView, props: { readOnly: false }, meta: { adminOnly: true } },
+    { path: '/view/:collection/:id', component: EditView, props: (route) => ({ readOnly: true, collection: route.params.collection }) },
+    { path: '/edit/:collection/:id', component: EditView, props: (route) => ({ readOnly: false, collection: route.params.collection }), meta: { adminOnly: true } },
     { path: '/review/:id', component: EditView, props: { readOnly: false, collection: 'review' } },
-    { path: '/post/:id', component: DiscordPostView, meta: { adminOnly: true } },
+    { path: '/post/:collection/:id', component: DiscordPostView, props: (route) => ({ collection: route.params.collection }), meta: { adminOnly: true } },
     { path: '/artists', component: ArtistsView },
   ],
 })

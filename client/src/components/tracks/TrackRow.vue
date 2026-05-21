@@ -5,7 +5,7 @@ import { useAlbumsStore } from '../../stores/albums'
 import { useAuthStore } from '../../stores/auth'
 import { useRouter } from 'vue-router'
 import { tagColor } from '../../utils/tagColor.js'
-import { buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
+import { buildDiscordPostPath, buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
 
 const props = defineProps({
@@ -25,11 +25,12 @@ const isPublished = props.track.published || props.track.discordThreadId || prop
 
 async function doDelete() {
   confirmVisible.value = false
-  try {
-    await tracksStore.deleteTrack(props.track._id)
-  } catch {
+  if (props.collection === 'album') {
     await albumsStore.deleteAlbum(props.track._id)
+    return
   }
+
+  await tracksStore.deleteTrack(props.track._id)
 }
 
 /**
@@ -39,6 +40,16 @@ function openDetail() {
   router.push(buildGalleryItemPath(props.track._id, authStore.authenticated, {
     collection: props.collection,
   }))
+}
+
+/**
+ * Route one publish action into the explicit collection-aware Discord screen.
+ */
+function openPublishForm() {
+  const path = buildDiscordPostPath(props.track._id, { collection: props.collection })
+  if (path) {
+    router.push(path)
+  }
 }
 </script>
 
@@ -97,7 +108,7 @@ function openDetail() {
       </button>
       <button
         v-if="props.collection !== 'review'"
-        @click="router.push(`/post/${track._id}`)"
+        @click="openPublishForm"
         class="text-sm mr-2 text-purple-400 hover:text-purple-300"
       >Publish</button>
       <button

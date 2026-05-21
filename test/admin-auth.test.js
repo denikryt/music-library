@@ -261,7 +261,7 @@ test("admin can read, update, and approve review items through the dedicated rev
   const genericUpdateResponse = await agent
     .put(`/api/items/${reviewTrack._id}`)
     .send({ name: "Wrong Generic Review Update" });
-  assert.equal(genericUpdateResponse.status, 409);
+  assert.equal(genericUpdateResponse.status, 404);
 
   const unchangedTracksCount = await models.Track.countDocuments({
     name: "Updated Review Track",
@@ -312,6 +312,18 @@ test("invalid API login is rejected without creating a session", async () => {
   assert.equal(sessionResponse.status, 200);
   assert.equal(sessionResponse.body.authenticated, false);
   assert.equal(sessionResponse.body.user, null);
+});
+
+test("shared item API routes are removed after callers migrate to collection-aware endpoints", async () => {
+  const server = app();
+
+  const getResponse = await request(server).get("/api/items/507f1f77bcf86cd799439011");
+  assert.equal(getResponse.status, 404);
+
+  const putResponse = await request(server)
+    .put("/api/items/507f1f77bcf86cd799439011")
+    .send({ name: "Should not exist" });
+  assert.equal(putResponse.status, 404);
 });
 
 test("admin can log in, use protected API routes, and loses access after logout", async () => {

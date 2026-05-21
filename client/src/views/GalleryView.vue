@@ -8,6 +8,7 @@ import TrackCard from '../components/tracks/TrackCard.vue'
 import AlbumCard from '../components/albums/AlbumCard.vue'
 import Toolbar from '../components/layout/Toolbar.vue'
 import Pagination from '../components/layout/Pagination.vue'
+import { createCollectionRegistry } from '../catalog/collectionRegistry.js'
 import { isAlbumLikeItem } from '../utils/itemCardNavigation.js'
 
 const props = defineProps({ type: String })
@@ -15,20 +16,20 @@ const tracksStore = useTracksStore()
 const albumsStore = useAlbumsStore()
 const reviewStore = useReviewStore()
 const route = useRoute()
-
-const store = computed(() => {
-  if (props.type === 'album') return albumsStore
-  if (props.type === 'review') return reviewStore
-  return tracksStore
+const registry = createCollectionRegistry({
+  tracksStore,
+  albumsStore,
+  reviewStore,
 })
+
+const collectionEntry = computed(() => registry[props.type] || registry.track)
+const store = computed(() => collectionEntry.value.store)
 
 /**
  * Load the correct dataset for the current gallery mode.
  */
 function fetch() {
-  if (props.type === 'album') albumsStore.fetchAlbums()
-  else if (props.type === 'review') reviewStore.fetchReview()
-  else tracksStore.fetchTracks('track')
+  return collectionEntry.value.fetch()
 }
 
 /**
@@ -46,8 +47,8 @@ function onPageChange(p) {
  * consistent when the user switches between them.
  */
 function onToggleTrackTag(tag) {
-  tracksStore.toggleSelectedTag(tag)
-  tracksStore.page = 1
+  collectionEntry.value.toggleTag(tag)
+  collectionEntry.value.resetPage()
   fetch()
 }
 
@@ -55,8 +56,8 @@ function onToggleTrackTag(tag) {
  * Toggle one album tag chip and reload the current album gallery page set.
  */
 function onToggleAlbumTag(tag) {
-  albumsStore.toggleSelectedTag(tag)
-  albumsStore.page = 1
+  collectionEntry.value.toggleTag(tag)
+  collectionEntry.value.resetPage()
   fetch()
 }
 
@@ -64,8 +65,8 @@ function onToggleAlbumTag(tag) {
  * Toggle one review tag and reload the queue from the first page.
  */
 function onToggleReviewTag(tag) {
-  reviewStore.toggleSelectedTag(tag)
-  reviewStore.page = 1
+  collectionEntry.value.toggleTag(tag)
+  collectionEntry.value.resetPage()
   fetch()
 }
 

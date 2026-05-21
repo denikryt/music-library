@@ -3,8 +3,12 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import * as discordApi from '../../api/discord'
 import Toast from '../ui/Toast.vue'
+import { buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 
-const props = defineProps({ track: Object })
+const props = defineProps({
+  track: Object,
+  collection: { type: String, default: 'track' },
+})
 const router = useRouter()
 
 const MAX_TAGS = 5
@@ -130,6 +134,7 @@ async function submit() {
   error.value = null
   try {
     await discordApi.postMessage(props.track._id, {
+      collection: props.collection,
       channel: channel.value,
       title: title.value,
       url: url.value,
@@ -260,7 +265,7 @@ async function submit() {
     <div class="flex gap-3">
       <button @click="$router.back()" class="flex-1 py-2 rounded bg-[hsl(0,0%,18%)] hover:bg-[hsl(0,0%,24%)] text-sm">Cancel</button>
       <button
-        @click="$router.push(`/edit/${track._id}`)"
+        @click="$router.push(buildGalleryItemPath(track._id, true, { collection: props.collection }))"
         class="py-2 px-4 rounded bg-[hsl(0,0%,18%)] hover:bg-[hsl(0,0%,24%)] text-sm"
       >Edit</button>
       <button

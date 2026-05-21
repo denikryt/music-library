@@ -1,3 +1,5 @@
+import { getCollectionDefinition, normalizeCollectionType } from '../catalog/collectionRegistry.js'
+
 /**
  * Resolve the detail route for one gallery card.
  *
@@ -6,18 +8,26 @@
  */
 export function buildGalleryItemPath(itemId, authenticated, options = {}) {
   const normalizedId = String(itemId || '').trim()
-  const normalizedCollection = typeof options.collection === 'string'
-    ? options.collection.trim().toLowerCase()
-    : ''
+  const collection = normalizeCollectionType(options.collection)
+  const definition = getCollectionDefinition(collection)
+  return authenticated
+    ? definition.detailRoutes.admin(normalizedId)
+    : definition.detailRoutes.guest(normalizedId)
+}
 
-  // Review items need a collection-specific edit path so the client can keep
-  // review reads and writes inside the dedicated review API/runtime mode.
-  if (normalizedCollection === 'review') {
-    return `/review/${normalizedId}`
+/**
+ * Resolve the explicit Discord publish route for one collection-bound item.
+ */
+export function buildDiscordPostPath(itemId, options = {}) {
+  const normalizedId = String(itemId || '').trim()
+  const collection = normalizeCollectionType(options.collection)
+  const definition = getCollectionDefinition(collection)
+
+  if (typeof definition.postRoute !== 'function') {
+    return ''
   }
 
-  const basePath = authenticated ? '/edit' : '/view'
-  return `${basePath}/${normalizedId}`
+  return definition.postRoute(normalizedId)
 }
 
 /**

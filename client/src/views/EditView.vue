@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTagsStore } from '../stores/tags'
 import { useReviewStore } from '../stores/review'
@@ -8,9 +8,10 @@ import ReadOnlyItemDetails from '../components/items/ReadOnlyItemDetails.vue'
 import TrackForm from '../components/tracks/TrackForm.vue'
 import Toast from '../components/ui/Toast.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
-import * as tracksApi from '../api/tracks'
-import * as albumsApi from '../api/albums'
-import * as reviewApi from '../api/review'
+import { useItemDetailLoader } from '../composables/useItemDetailLoader.js'
+import { useItemMutations } from '../composables/useItemMutations.js'
+import { useReviewActions } from '../composables/useReviewActions.js'
+import { normalizeCollectionType } from '../catalog/collectionRegistry.js'
 
 const props = defineProps({
   readOnly: { type: Boolean, default: false },
@@ -23,18 +24,30 @@ const tagsStore = useTagsStore()
 const reviewStore = useReviewStore()
 const authStore = useAuthStore()
 
-const item = ref(null)
-const loading = ref(true)
-const saving = ref(false)
-const error = ref(null)
-const albumTags = ref([])
+const normalizedCollection = computed(() => normalizeCollectionType(props.collection))
 
 const toast = ref({ visible: false, message: '', type: 'success' })
 const confirmVisible = ref(false)
 
 const isAlbum = computed(() => item.value?.type?.toLowerCase().includes('album'))
-const isReviewCollection = computed(() => props.collection === 'review')
+const isReviewCollection = computed(() => normalizedCollection.value === 'review')
 const effectiveReadOnly = computed(() => props.readOnly || (isReviewCollection.value && !authStore.authenticated))
+const {
+  item,
+  loading,
+  error,
+  albumTags,
+  loadItem,
+} = useItemDetailLoader({
+  tagsStore,
+  effectiveReadOnlyRef: effectiveReadOnly,
+})
+const {
+  saveItem,
+  deleteItem,
+  saving,
+  error: mutationError,
+} = useItemMutations()
 const viewTitle = computed(() => effectiveReadOnly.value ? 'Item details' : 'Edit item')
 const viewSubtitle = computed(() => {
   if (effectiveReadOnly.value && isReviewCollection.value) {
@@ -55,53 +68,34 @@ function showToast(message, type = 'success') {
   toast.value = { visible: true, message, type }
 }
 
+const reviewActions = useReviewActions({
+  reviewStore,
+  router,
+  savingRef: saving,
+  errorRef: error,
+})
+
 onMounted(async () => {
-  try {
-    const primaryRequest = isReviewCollection.value
-      ? reviewApi.getReviewItemById(route.params.id)
-      : tracksApi.getItemById(route.params.id)
-
-    const tasks = [primaryRequest]
-    if (!effectiveReadOnly.value) {
-      tasks.push(tagsStore.fetchTags())
-    }
-
-    const [{ data }] = await Promise.all(tasks)
-    item.value = data
-
-    if (!effectiveReadOnly.value && data.album_url && !data.album_url.toLowerCase().includes('unknown')) {
-      try {
-        const { data: album } = await albumsApi.getAlbumByUrl(data.album_url)
-        albumTags.value = album?.tags ?? []
-      } catch {
-        // album tags optional
-      }
-    }
-  } catch {
-    error.value = 'Failed to load item'
-  } finally {
-    loading.value = false
-  }
+  await loadItem({
+    collection: normalizedCollection.value,
+    id: route.params.id,
+  })
 })
 
 /**
  * Persist admin edits for the current item.
  */
 async function save(form) {
-  saving.value = true
-  error.value = null
   try {
-    if (isReviewCollection.value) {
-      await reviewStore.updateReview(route.params.id, form)
-    } else {
-      await tracksApi.updateItem(route.params.id, form)
-    }
+    await saveItem({
+      collection: normalizedCollection.value,
+      id: route.params.id,
+      payload: form,
+    })
     showToast('Changes were done')
   } catch (e) {
-    error.value = e?.response?.data?.error ?? 'Failed to save'
+    error.value = mutationError.value ?? e?.response?.data?.error ?? 'Failed to save'
     showToast('Failed to save changes', 'error')
-  } finally {
-    saving.value = false
   }
 }
 
@@ -111,10 +105,13 @@ async function save(form) {
 async function confirmDelete() {
   confirmVisible.value = false
   try {
-    await tracksApi.deleteTrack(route.params.id)
+    await deleteItem({
+      collection: normalizedCollection.value,
+      id: route.params.id,
+    })
     router.back()
   } catch (e) {
-    showToast(e?.response?.data?.error ?? 'Failed to delete', 'error')
+    showToast(mutationError.value ?? e?.response?.data?.error ?? 'Failed to delete', 'error')
   }
 }
 
@@ -122,16 +119,11 @@ async function confirmDelete() {
  * Approve the current review item into the working tracks collection.
  */
 async function approveAsTrack() {
-  saving.value = true
-  error.value = null
   try {
-    await reviewStore.approveAsTrack(route.params.id)
-    await router.push('/review')
+    await reviewActions.approveAsTrack(route.params.id)
   } catch (e) {
     error.value = e?.response?.data?.error ?? 'Failed to approve as track'
     showToast('Failed to approve review item', 'error')
-  } finally {
-    saving.value = false
   }
 }
 
@@ -139,16 +131,11 @@ async function approveAsTrack() {
  * Approve the current review item into the working albums collection.
  */
 async function approveAsAlbum() {
-  saving.value = true
-  error.value = null
   try {
-    await reviewStore.approveAsAlbum(route.params.id)
-    await router.push('/review')
+    await reviewActions.approveAsAlbum(route.params.id)
   } catch (e) {
     error.value = e?.response?.data?.error ?? 'Failed to approve as album'
     showToast('Failed to approve review item', 'error')
-  } finally {
-    saving.value = false
   }
 }
 </script>
@@ -171,7 +158,7 @@ async function approveAsAlbum() {
         v-else
         :track="item"
         :item-id="route.params.id"
-        :collection="props.collection || item.type"
+        :collection="normalizedCollection"
         :all-tags="tagsStore.tags"
         :album-tags="isAlbum ? [] : albumTags"
         :saving="saving"

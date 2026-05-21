@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import ItemPreviewStrip from '../items/ItemPreviewStrip.vue'
 import TagManager from '../tags/TagManager.vue'
 import { tagColor } from '../../utils/tagColor.js'
+import { buildDiscordPostPath } from '../../utils/itemCardNavigation.js'
 
 const props = defineProps({
   track: Object,
@@ -21,6 +22,7 @@ watch(() => props.track, (t) => { form.value = { ...t } })
 const isAlbum = computed(() => (form.value.type || '').toLowerCase().includes('album'))
 const visibleTags = computed(() => Array.isArray(form.value.tags) ? form.value.tags : [])
 const isReview = computed(() => props.collection === 'review')
+const postPath = computed(() => buildDiscordPostPath(props.itemId, { collection: props.collection }))
 
 const inputClass = 'w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-white/20'
 const textareaClass = 'w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-white/20 resize-y'
@@ -138,8 +140,8 @@ const textareaClass = 'w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm outli
           class="py-2 px-4 rounded bg-red-700/70 hover:bg-red-600 text-sm disabled:opacity-50"
         >Delete</button>
         <button
-          v-if="itemId && !isReview"
-          @click="$router.push(`/post/${itemId}`)"
+          v-if="itemId && !isReview && postPath"
+          @click="$router.push(postPath)"
           :disabled="saving"
           class="py-2 px-4 rounded bg-[hsl(0,0%,18%)] hover:bg-[hsl(0,0%,24%)] text-sm disabled:opacity-50"
         >Post</button>

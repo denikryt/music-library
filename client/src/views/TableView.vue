@@ -9,6 +9,7 @@ import { useAuthStore } from '../stores/auth'
 import TrackRow from '../components/tracks/TrackRow.vue'
 import Toolbar from '../components/layout/Toolbar.vue'
 import Pagination from '../components/layout/Pagination.vue'
+import { createCollectionRegistry } from '../catalog/collectionRegistry.js'
 
 const props = defineProps({ type: String })
 const tracksStore = useTracksStore()
@@ -17,12 +18,14 @@ const reviewStore = useReviewStore()
 const tagsStore = useTagsStore()
 const authStore = useAuthStore()
 const route = useRoute()
-
-const store = computed(() => {
-  if (props.type === 'album') return albumsStore
-  if (props.type === 'review') return reviewStore
-  return tracksStore
+const registry = createCollectionRegistry({
+  tracksStore,
+  albumsStore,
+  reviewStore,
 })
+
+const collectionEntry = computed(() => registry[props.type] || registry.track)
+const store = computed(() => collectionEntry.value.store)
 const isTrack = computed(() => props.type === 'track')
 const isReview = computed(() => props.type === 'review')
 
@@ -70,9 +73,7 @@ function onFilterTag(tag) {
 }
 
 function fetch() {
-  if (props.type === 'album') albumsStore.fetchAlbums()
-  else if (props.type === 'review') reviewStore.fetchReview()
-  else tracksStore.fetchTracks('track')
+  return collectionEntry.value.fetch()
 }
 
 function onPageChange(p) {

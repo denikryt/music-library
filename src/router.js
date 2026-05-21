@@ -6,8 +6,12 @@
  */
 
 const Router = require("express");
-const Controller = require("./controller.js");
 const botModule = require("./bot/bot.js");
+const config = require("../config.js");
+const mongoConnection = require("./db/mongoConnection.js");
+const { catalogController } = require("./controllers/catalogController.js");
+const { reviewController } = require("./controllers/reviewController.js");
+const { discordController } = require("./controllers/discordController.js");
 
 /**
  * Build the application router with injected auth handlers.
@@ -15,41 +19,45 @@ const botModule = require("./bot/bot.js");
 function createRouter({ requireAdmin, authController }) {
   const router = new Router();
 
+  // Match the previous controller-side connection bootstrap so public catalog
+  // reads still work before any auth request happens.
+  mongoConnection.connect(config.MONGO_DB_NAME).catch((error) => {
+    console.error("Failed to connect MongoDB for runtime routes:", error);
+  });
+
   // Public API reads.
-  router.get("/api/tracks", Controller.apiGetTracks);
-  router.get("/api/tracks/:id", Controller.apiGetTrackById);
-  router.get("/api/albums", Controller.apiGetAlbums);
-  router.get("/api/albums/by-url", Controller.getAlbumTagsByUrl);
-  router.get("/api/albums/:id", Controller.apiGetAlbumById);
-  router.get("/api/review", Controller.apiGetReview);
-  router.get("/api/review/:id", Controller.apiGetReviewById);
+  router.get("/api/tracks", catalogController.getTracks);
+  router.get("/api/tracks/:id", catalogController.getTrackById);
+  router.get("/api/albums", catalogController.getAlbums);
+  router.get("/api/albums/by-url", catalogController.getAlbumTagsByUrl);
+  router.get("/api/albums/:id", catalogController.getAlbumById);
+  router.get("/api/review", reviewController.getReview);
+  router.get("/api/review/:id", reviewController.getReviewById);
   router.post("/api/auth/login", authController.login);
   router.post("/api/auth/logout", authController.logout);
   router.get("/api/auth/session", authController.getSession);
-  router.get("/api/tags", Controller.getAllTags);
-  router.get("/api/items/:id", Controller.apiGetItemById);
-  router.get("/api/artists", Controller.apiGetArtists);
+  router.get("/api/tags", catalogController.getAllTags);
+  router.get("/api/artists", catalogController.getArtists);
 
   // Protected API writes and privileged metadata routes.
-  router.post("/api/tracks", requireAdmin, Controller.apiCreateTrack);
-  router.put("/api/tracks/:id", requireAdmin, Controller.apiUpdateTrack);
-  router.delete("/api/tracks/:id", requireAdmin, Controller.apiDeleteTrack);
-  router.put("/api/review/:id", requireAdmin, Controller.apiUpdateReview);
-  router.post("/api/review/:id/approve-track", requireAdmin, Controller.apiApproveReviewAsTrack);
-  router.post("/api/review/:id/approve-album", requireAdmin, Controller.apiApproveReviewAsAlbum);
-  router.put("/api/items/:id", requireAdmin, Controller.apiUpdateItem);
-  router.put("/api/albums/:id", requireAdmin, Controller.apiUpdateAlbum);
-  router.delete("/api/albums/:id", requireAdmin, Controller.apiDeleteAlbum);
-  router.get("/api/discord/channels", requireAdmin, Controller.apiGetDiscordChannels);
-  router.post("/api/discord/:id", requireAdmin, Controller.apiPublishDiscord);
+  router.post("/api/tracks", requireAdmin, catalogController.createTrack);
+  router.put("/api/tracks/:id", requireAdmin, catalogController.updateTrack);
+  router.delete("/api/tracks/:id", requireAdmin, catalogController.deleteTrack);
+  router.put("/api/review/:id", requireAdmin, reviewController.updateReview);
+  router.post("/api/review/:id/approve-track", requireAdmin, reviewController.approveReviewAsTrack);
+  router.post("/api/review/:id/approve-album", requireAdmin, reviewController.approveReviewAsAlbum);
+  router.put("/api/albums/:id", requireAdmin, catalogController.updateAlbum);
+  router.delete("/api/albums/:id", requireAdmin, catalogController.deleteAlbum);
+  router.get("/api/discord/channels", requireAdmin, discordController.getDiscordChannels);
+  router.post("/api/discord/:collection/:id", requireAdmin, discordController.publishDiscord);
 
   // Discord tag lookup is used by the publish flow and should stay protected.
-  router.get("/discord/channel/:channelId/tags", requireAdmin, Controller.getForumChannelTags);
-  router.get("/discord/thread/:threadId/tags", requireAdmin, Controller.getThreadTags);
+  router.get("/discord/channel/:channelId/tags", requireAdmin, discordController.getForumChannelTags);
+  router.get("/discord/thread/:threadId/tags", requireAdmin, discordController.getThreadTags);
 
   // Webhook and deletion sync routes stay server-to-server and bypass browser auth.
-  router.post("/discord/thread/deleted", Controller.handleDiscordThreadDeletion);
-  router.post("/discord/channel/deleted", Controller.handleDiscordChannelDeletion);
+  router.post("/discord/thread/deleted", discordController.handleDiscordThreadDeletion);
+  router.post("/discord/channel/deleted", discordController.handleDiscordChannelDeletion);
 
   if (process.env.BOT_TOKEN) {
     // Keep Telegram webhook registration conditional so local dev stays simple.

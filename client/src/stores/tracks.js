@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import * as api from '../api/tracks'
-import { toggleGalleryTagFilter } from '../utils/galleryTagFilter.js'
+import { createCollectionStore } from './createCollectionStore.js'
 
 /**
  * Track catalog state for both gallery and table views.
@@ -10,50 +10,34 @@ import { toggleGalleryTagFilter } from '../utils/galleryTagFilter.js'
  * reflects the same currently active filter state.
  */
 export const useTracksStore = defineStore('tracks', () => {
-  const items = ref([])
-  const total = ref(0)
-  const page = ref(1)
-  const sort = ref('desc')
-  const selectedTags = ref([])
+  const base = createCollectionStore({
+    fetchPage: (params) => api.getTracks(params),
+    responseKey: 'tracks',
+    defaultErrorMessage: 'Failed to load tracks',
+  })
   const includeUntagged = ref(false)
-  const loading = ref(false)
-  const error = ref(null)
-
-  const totalPages = computed(() => Math.ceil(total.value / 50))
 
   /**
    * Load tracks through the real API using the current pagination/filter state.
    */
   async function fetchTracks(type = 'track') {
-    loading.value = true
-    error.value = null
-    try {
-      const { data } = await api.getTracks({
-        page: page.value,
-        sort: sort.value,
-        tags: selectedTags.value.join(','),
-        untagged: includeUntagged.value || undefined,
-        type,
-      })
-      items.value = data.tracks
-      total.value = data.total
-    } catch (e) {
-      error.value = e?.response?.data?.error ?? 'Failed to load tracks'
-    } finally {
-      loading.value = false
-    }
+    return base.fetchCollection({
+      tags: base.selectedTags.value.join(','),
+      untagged: includeUntagged.value || undefined,
+      type,
+    })
   }
 
   /**
    * Add a track by URL and refresh the current track listing.
    */
   async function addTrack(url) {
-    error.value = null
+    base.error.value = null
     try {
       await api.createTrack(url)
       await fetchTracks()
     } catch (e) {
-      error.value = e?.response?.data?.error ?? 'Failed to add track'
+      base.error.value = e?.response?.data?.error ?? 'Failed to add track'
       throw e
     }
   }
@@ -64,33 +48,27 @@ export const useTracksStore = defineStore('tracks', () => {
   async function deleteTrack(id) {
     try {
       await api.deleteTrack(id)
-      items.value = items.value.filter(t => t._id !== id)
+      base.items.value = base.items.value.filter(t => t._id !== id)
     } catch (e) {
-      error.value = e?.response?.data?.error ?? 'Failed to delete track'
+      base.error.value = e?.response?.data?.error ?? 'Failed to delete track'
       throw e
     }
   }
 
-  /**
-   * Toggle one active tag filter in the same way the gallery chips behave.
-   */
-  function toggleSelectedTag(tag) {
-    selectedTags.value = toggleGalleryTagFilter(selectedTags.value, tag)
-  }
-
   return {
-    items,
-    total,
-    page,
-    sort,
-    selectedTags,
+    items: base.items,
+    total: base.total,
+    page: base.page,
+    sort: base.sort,
+    selectedTags: base.selectedTags,
     includeUntagged,
-    loading,
-    error,
-    totalPages,
+    loading: base.loading,
+    error: base.error,
+    totalPages: base.totalPages,
     fetchTracks,
     addTrack,
     deleteTrack,
-    toggleSelectedTag,
+    toggleSelectedTag: base.toggleSelectedTag,
+    resetPage: base.resetPage,
   }
 })
