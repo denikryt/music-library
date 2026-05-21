@@ -3,23 +3,31 @@ import { computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTracksStore } from '../stores/tracks'
 import { useAlbumsStore } from '../stores/albums'
+import { useReviewStore } from '../stores/review'
 import TrackCard from '../components/tracks/TrackCard.vue'
 import AlbumCard from '../components/albums/AlbumCard.vue'
 import Toolbar from '../components/layout/Toolbar.vue'
 import Pagination from '../components/layout/Pagination.vue'
+import { isAlbumLikeItem } from '../utils/itemCardNavigation.js'
 
 const props = defineProps({ type: String })
 const tracksStore = useTracksStore()
 const albumsStore = useAlbumsStore()
+const reviewStore = useReviewStore()
 const route = useRoute()
 
-const store = computed(() => props.type === 'album' ? albumsStore : tracksStore)
+const store = computed(() => {
+  if (props.type === 'album') return albumsStore
+  if (props.type === 'review') return reviewStore
+  return tracksStore
+})
 
 /**
  * Load the correct dataset for the current gallery mode.
  */
 function fetch() {
   if (props.type === 'album') albumsStore.fetchAlbums()
+  else if (props.type === 'review') reviewStore.fetchReview()
   else tracksStore.fetchTracks('track')
 }
 
@@ -52,6 +60,15 @@ function onToggleAlbumTag(tag) {
   fetch()
 }
 
+/**
+ * Toggle one review tag and reload the queue from the first page.
+ */
+function onToggleReviewTag(tag) {
+  reviewStore.toggleSelectedTag(tag)
+  reviewStore.page = 1
+  fetch()
+}
+
 onMounted(fetch)
 watch(() => route.path, fetch)
 </script>
@@ -74,6 +91,24 @@ watch(() => route.path, fetch)
         :selected-tags="albumsStore.selectedTags"
         @toggle-tag="onToggleAlbumTag"
       />
+    </template>
+    <template v-else-if="props.type === 'review'">
+      <template v-for="item in reviewStore.items" :key="item._id">
+        <AlbumCard
+          v-if="isAlbumLikeItem(item)"
+          :album="item"
+          :collection="'review'"
+          :selected-tags="reviewStore.selectedTags"
+          @toggle-tag="onToggleReviewTag"
+        />
+        <TrackCard
+          v-else
+          :track="item"
+          :collection="'review'"
+          :selected-tags="reviewStore.selectedTags"
+          @toggle-tag="onToggleReviewTag"
+        />
+      </template>
     </template>
     <template v-else>
       <TrackCard

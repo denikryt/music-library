@@ -2,26 +2,46 @@
 import { computed } from 'vue'
 import { useTracksStore } from '../../stores/tracks'
 import { useAlbumsStore } from '../../stores/albums'
+import { useReviewStore } from '../../stores/review'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({ type: String, view: String })
 const tracksStore = useTracksStore()
 const albumsStore = useAlbumsStore()
+const reviewStore = useReviewStore()
 const router = useRouter()
 
-const store = computed(() => props.type === 'album' ? albumsStore : tracksStore)
+const store = computed(() => {
+  if (props.type === 'album') return albumsStore
+  if (props.type === 'review') return reviewStore
+  return tracksStore
+})
 
-const title = computed(() => props.type === 'album' ? 'Albums' : 'Tracks')
-const subtitle = computed(() => props.view === 'gallery' ? 'Browse your collection' : 'Manage your library items')
+const title = computed(() => {
+  if (props.type === 'album') return 'Albums'
+  if (props.type === 'review') return 'Review'
+  return 'Tracks'
+})
+
+const subtitle = computed(() => {
+  if (props.type === 'review') {
+    return props.view === 'gallery'
+      ? 'Inspect pending review items'
+      : 'Review and approve pending queue items'
+  }
+  return props.view === 'gallery' ? 'Browse your collection' : 'Manage your library items'
+})
 
 function onSortChange() {
   if (props.type === 'album') albumsStore.fetchAlbums()
+  else if (props.type === 'review') reviewStore.fetchReview()
   else tracksStore.fetchTracks('track')
 }
 
 function toggleView() {
-  if (props.view === 'gallery') router.push(`/list/${props.type}s`)
-  else router.push(`/${props.type}s`)
+  const collectionPath = props.type === 'review' ? 'review' : `${props.type}s`
+  if (props.view === 'gallery') router.push(`/list/${collectionPath}`)
+  else router.push(`/${collectionPath}`)
 }
 </script>
 

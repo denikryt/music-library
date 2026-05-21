@@ -5,9 +5,14 @@ import { useAlbumsStore } from '../../stores/albums'
 import { useAuthStore } from '../../stores/auth'
 import { useRouter } from 'vue-router'
 import { tagColor } from '../../utils/tagColor.js'
+import { buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
 
-const props = defineProps({ track: Object, showAlbum: Boolean })
+const props = defineProps({
+  track: Object,
+  showAlbum: Boolean,
+  collection: { type: String, default: 'track' },
+})
 const emit = defineEmits(['filter-tag'])
 
 const tracksStore = useTracksStore()
@@ -25,6 +30,15 @@ async function doDelete() {
   } catch {
     await albumsStore.deleteAlbum(props.track._id)
   }
+}
+
+/**
+ * Route one row action into the collection-aware detail screen.
+ */
+function openDetail() {
+  router.push(buildGalleryItemPath(props.track._id, authStore.authenticated, {
+    collection: props.collection,
+  }))
 }
 </script>
 
@@ -78,13 +92,24 @@ async function doDelete() {
 
     <!-- Actions -->
     <td v-if="authStore.authenticated" class="px-4 py-2 text-right whitespace-nowrap">
-      <button @click="router.push(`/edit/${track._id}`)" class="text-sm mr-2 text-blue-400 hover:text-blue-300">Edit</button>
-      <button @click="router.push(`/post/${track._id}`)" class="text-sm mr-2 text-purple-400 hover:text-purple-300">Publish</button>
-      <button @click="confirmVisible = true" class="text-sm text-red-400 hover:text-red-300">Delete</button>
+      <button @click="openDetail" class="text-sm mr-2 text-blue-400 hover:text-blue-300">
+        {{ props.collection === 'review' ? 'Review' : 'Edit' }}
+      </button>
+      <button
+        v-if="props.collection !== 'review'"
+        @click="router.push(`/post/${track._id}`)"
+        class="text-sm mr-2 text-purple-400 hover:text-purple-300"
+      >Publish</button>
+      <button
+        v-if="props.collection !== 'review'"
+        @click="confirmVisible = true"
+        class="text-sm text-red-400 hover:text-red-300"
+      >Delete</button>
     </td>
   </tr>
 
   <ConfirmDialog
+    v-if="props.collection !== 'review'"
     message="Delete this item? This cannot be undone."
     :visible="confirmVisible"
     @confirm="doDelete"

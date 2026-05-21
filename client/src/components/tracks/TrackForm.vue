@@ -10,15 +10,17 @@ const props = defineProps({
   albumTags: { type: Array, default: () => [] },
   saving: Boolean,
   itemId: String,
+  collection: { type: String, default: 'track' },
   readOnly: { type: Boolean, default: false },
 })
-const emit = defineEmits(['save', 'cancel', 'delete'])
+const emit = defineEmits(['save', 'cancel', 'delete', 'approve-track', 'approve-album'])
 
 const form = ref({ ...props.track })
 watch(() => props.track, (t) => { form.value = { ...t } })
 
 const isAlbum = computed(() => (form.value.type || '').toLowerCase().includes('album'))
 const visibleTags = computed(() => Array.isArray(form.value.tags) ? form.value.tags : [])
+const isReview = computed(() => props.collection === 'review')
 
 const inputClass = 'w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-white/20'
 const textareaClass = 'w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-white/20 resize-y'
@@ -130,17 +132,29 @@ const textareaClass = 'w-full bg-[hsl(0,0%,15%)] rounded px-3 py-2 text-sm outli
           class="flex-1 py-2 rounded bg-[hsl(0,0%,18%)] hover:bg-[hsl(0,0%,24%)] text-sm disabled:opacity-50"
         >Cancel</button>
         <button
-          v-if="itemId"
+          v-if="itemId && !isReview"
           @click="$emit('delete')"
           :disabled="saving"
           class="py-2 px-4 rounded bg-red-700/70 hover:bg-red-600 text-sm disabled:opacity-50"
         >Delete</button>
         <button
-          v-if="itemId"
+          v-if="itemId && !isReview"
           @click="$router.push(`/post/${itemId}`)"
           :disabled="saving"
           class="py-2 px-4 rounded bg-[hsl(0,0%,18%)] hover:bg-[hsl(0,0%,24%)] text-sm disabled:opacity-50"
         >Post</button>
+        <button
+          v-if="isReview"
+          @click="$emit('approve-track', form)"
+          :disabled="saving"
+          class="py-2 px-4 rounded bg-emerald-700/70 hover:bg-emerald-600 text-sm disabled:opacity-50"
+        >Approve as Track</button>
+        <button
+          v-if="isReview"
+          @click="$emit('approve-album', form)"
+          :disabled="saving"
+          class="py-2 px-4 rounded bg-amber-700/70 hover:bg-amber-600 text-sm disabled:opacity-50"
+        >Approve as Album</button>
         <button
           @click="$emit('save', form)"
           :disabled="saving"

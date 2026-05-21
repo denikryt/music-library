@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTracksStore } from '../stores/tracks'
 import { useAlbumsStore } from '../stores/albums'
+import { useReviewStore } from '../stores/review'
 import { useTagsStore } from '../stores/tags'
 import { useAuthStore } from '../stores/auth'
 import TrackRow from '../components/tracks/TrackRow.vue'
@@ -12,12 +13,18 @@ import Pagination from '../components/layout/Pagination.vue'
 const props = defineProps({ type: String })
 const tracksStore = useTracksStore()
 const albumsStore = useAlbumsStore()
+const reviewStore = useReviewStore()
 const tagsStore = useTagsStore()
 const authStore = useAuthStore()
 const route = useRoute()
 
-const store = computed(() => props.type === 'album' ? albumsStore : tracksStore)
-const isTrack = computed(() => props.type !== 'album')
+const store = computed(() => {
+  if (props.type === 'album') return albumsStore
+  if (props.type === 'review') return reviewStore
+  return tracksStore
+})
+const isTrack = computed(() => props.type === 'track')
+const isReview = computed(() => props.type === 'review')
 
 // tag filter state (only for tracks)
 const filterOpen = ref(false)
@@ -51,14 +58,20 @@ function clearFilter() {
 }
 
 function onFilterTag(tag) {
-  tracksStore.selectedTags = [tag]
-  tracksStore.includeUntagged = false
-  tracksStore.page = 1
+  if (props.type === 'review') {
+    reviewStore.selectedTags = [tag]
+    reviewStore.page = 1
+  } else {
+    tracksStore.selectedTags = [tag]
+    tracksStore.includeUntagged = false
+    tracksStore.page = 1
+  }
   fetch()
 }
 
 function fetch() {
   if (props.type === 'album') albumsStore.fetchAlbums()
+  else if (props.type === 'review') reviewStore.fetchReview()
   else tracksStore.fetchTracks('track')
 }
 
@@ -99,6 +112,7 @@ watch(() => route.path, fetch)
                 Tags
                 <span v-if="hasActiveFilter" class="w-1.5 h-1.5 rounded-full bg-blue-400 inline-block" />
               </button>
+              <span v-else-if="isReview">Tags</span>
               <span v-else>Tags</span>
             </th>
             <th class="px-4 py-2">Artist</th>
@@ -112,7 +126,8 @@ watch(() => route.path, fetch)
             v-for="item in store.items"
             :key="item._id"
             :track="item"
-            :show-album="isTrack"
+            :collection="props.type"
+            :show-album="isTrack || (isReview && !item.type?.toLowerCase().includes('album'))"
             @filter-tag="onFilterTag"
           />
         </tbody>

@@ -80,6 +80,21 @@ class DataBase {
         }
     }
 
+    /**
+     * Load one review document from the dedicated review queue only.
+     *
+     * Review handlers must not rely on cross-collection fallback lookups when
+     * they need to preserve explicit collection context.
+     */
+    async findReviewById(id) {
+        try {
+            return await this.reviewModel.findById(id).lean();
+        } catch (error) {
+            console.error(error);
+            throw new Error("Failed to find review document by ID");
+        }
+    }
+
     async findById(id) {
         // Search for a document by its ID in the working collections, including
         // review, so callers can stay collection-agnostic.
@@ -128,6 +143,24 @@ class DataBase {
         }
 
         return { updatedDoc, updatedType };
+    }
+
+    /**
+     * Update one review document without touching tracks or albums.
+     *
+     * Stage 2 introduces collection-specific review editing, so this helper
+     * keeps review writes explicit and easy to audit.
+     */
+    async updateReviewById(id, data) {
+        try {
+            return await this.reviewModel.findByIdAndUpdate(id, data, {
+                new: true,
+                runValidators: true,
+            });
+        } catch (error) {
+            console.error(error);
+            throw new Error("Failed to update review document");
+        }
     }
 }
 

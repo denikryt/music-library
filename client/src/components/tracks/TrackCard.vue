@@ -7,6 +7,7 @@ import { buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 
 const props = defineProps({
   track: Object,
+  collection: { type: String, default: 'track' },
   selectedTags: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['toggle-tag'])
@@ -30,7 +31,11 @@ const tagStyles = computed(() => {
 /**
  * Compute the correct detail route for the current viewer role.
  */
-const detailPath = computed(() => buildGalleryItemPath(props.track._id, authStore.authenticated))
+const detailPath = computed(() => buildGalleryItemPath(
+  props.track._id,
+  authStore.authenticated,
+  { collection: props.collection },
+))
 
 /**
  * Open the edit screen from the gallery card body.

@@ -32,6 +32,11 @@ function createRouter({ requireAdmin, authController }) {
   router.post("/api/tracks", requireAdmin, Controller.apiCreateTrack);
   router.put("/api/tracks/:id", requireAdmin, Controller.apiUpdateTrack);
   router.delete("/api/tracks/:id", requireAdmin, Controller.apiDeleteTrack);
+  router.get("/api/review", requireAdmin, Controller.apiGetReview);
+  router.get("/api/review/:id", requireAdmin, Controller.apiGetReviewById);
+  router.put("/api/review/:id", requireAdmin, Controller.apiUpdateReview);
+  router.post("/api/review/:id/approve-track", requireAdmin, Controller.apiApproveReviewAsTrack);
+  router.post("/api/review/:id/approve-album", requireAdmin, Controller.apiApproveReviewAsAlbum);
   router.put("/api/items/:id", requireAdmin, Controller.apiUpdateItem);
   router.put("/api/albums/:id", requireAdmin, Controller.apiUpdateAlbum);
   router.delete("/api/albums/:id", requireAdmin, Controller.apiDeleteAlbum);

@@ -139,6 +139,142 @@ test("album API applies multi-tag filters for both guest and admin gallery consu
   assert.equal(response.body.albums[0].name, "Andes Collection");
 });
 
+test("admin can read, update, and approve review items through the dedicated review API", async () => {
+  const server = app();
+  const agent = request.agent(server);
+
+  const blockedGuestResponse = await agent.get("/api/review");
+  assert.equal(blockedGuestResponse.status, 401);
+
+  await authService.createAdmin({
+    username: "admin",
+    password: "secret-password",
+  });
+
+  const reviewTrack = await models.Review.create({
+    url: "https://youtube.example.com/watch?v=review-track",
+    thumbnail: "https://example.com/review-track.jpg",
+    type: "track",
+    name: "Pending Review Track",
+    artist: "Pending Artist",
+    tags: ["Andean", "Bolivia"],
+    review_required: true,
+    review_status: "pending",
+    source: "youtube",
+  });
+
+  const reviewAlbum = await models.Review.create({
+    url: "https://youtube.example.com/playlist?list=review-album",
+    thumbnail: "https://example.com/review-album.jpg",
+    type: "album",
+    name: "Pending Review Album",
+    artist: "Pending Album Artist",
+    tags: ["Folk"],
+    review_required: true,
+    review_status: "pending",
+    source: "youtube",
+  });
+
+  const duplicateReviewTrack = await models.Review.create({
+    url: "https://youtube.example.com/watch?v=duplicate-review-track",
+    thumbnail: "https://example.com/duplicate-review-track.jpg",
+    type: "track",
+    name: "Duplicate Review Track",
+    artist: "Duplicate Artist",
+    review_required: true,
+    review_status: "pending",
+    source: "youtube",
+  });
+
+  await models.Track.create({
+    url: "https://youtube.example.com/watch?v=duplicate-review-track",
+    thumbnail: "https://example.com/existing-track.jpg",
+    type: "track",
+    name: "Existing Track",
+    artist: "Existing Artist",
+  });
+
+  const duplicateReviewAlbum = await models.Review.create({
+    url: "https://youtube.example.com/playlist?list=duplicate-review-album",
+    thumbnail: "https://example.com/duplicate-review-album.jpg",
+    type: "album",
+    name: "Duplicate Review Album",
+    artist: "Duplicate Album Artist",
+    review_required: true,
+    review_status: "pending",
+    source: "youtube",
+  });
+
+  await models.Album.create({
+    url: "https://youtube.example.com/playlist?list=duplicate-review-album",
+    thumbnail: "https://example.com/existing-album.jpg",
+    type: "album",
+    name: "Existing Album",
+    artist: "Existing Album Artist",
+  });
+
+  const loginResponse = await agent
+    .post("/api/auth/login")
+    .send({ username: "admin", password: "secret-password" });
+
+  assert.equal(loginResponse.status, 200);
+
+  const listResponse = await agent
+    .get("/api/review")
+    .query({ tags: ["Andean", "Bolivia"] });
+
+  assert.equal(listResponse.status, 200);
+  assert.equal(listResponse.body.total, 1);
+  assert.equal(listResponse.body.review.length, 1);
+  assert.equal(listResponse.body.review[0]._id, String(reviewTrack._id));
+
+  const itemResponse = await agent.get(`/api/review/${reviewTrack._id}`);
+  assert.equal(itemResponse.status, 200);
+  assert.equal(itemResponse.body.name, "Pending Review Track");
+  assert.equal(itemResponse.body.review_required, true);
+
+  const updateResponse = await agent
+    .put(`/api/review/${reviewTrack._id}`)
+    .send({ name: "Updated Review Track", tags: ["Andean"] });
+
+  assert.equal(updateResponse.status, 200);
+  assert.equal(updateResponse.body.name, "Updated Review Track");
+  assert.deepEqual(updateResponse.body.tags, ["Andean"]);
+
+  const unchangedTracksCount = await models.Track.countDocuments({
+    name: "Updated Review Track",
+  });
+  assert.equal(unchangedTracksCount, 0);
+
+  const approveTrackResponse = await agent.post(`/api/review/${reviewTrack._id}/approve-track`).send({});
+  assert.equal(approveTrackResponse.status, 200);
+  assert.equal(approveTrackResponse.body.status, "approved");
+  assert.equal(await models.Review.countDocuments({ _id: reviewTrack._id }), 0);
+  assert.equal(await models.Track.countDocuments({ url: reviewTrack.url }), 1);
+
+  const approveAlbumResponse = await agent.post(`/api/review/${reviewAlbum._id}/approve-album`).send({});
+  assert.equal(approveAlbumResponse.status, 200);
+  assert.equal(approveAlbumResponse.body.status, "approved");
+  assert.equal(await models.Review.countDocuments({ _id: reviewAlbum._id }), 0);
+  assert.equal(await models.Album.countDocuments({ url: reviewAlbum.url }), 1);
+
+  const duplicateTrackApproveResponse = await agent
+    .post(`/api/review/${duplicateReviewTrack._id}/approve-track`)
+    .send({});
+  assert.equal(duplicateTrackApproveResponse.status, 200);
+  assert.equal(duplicateTrackApproveResponse.body.status, "duplicate-removed");
+  assert.equal(await models.Review.countDocuments({ _id: duplicateReviewTrack._id }), 0);
+  assert.equal(await models.Track.countDocuments({ url: duplicateReviewTrack.url }), 1);
+
+  const duplicateAlbumApproveResponse = await agent
+    .post(`/api/review/${duplicateReviewAlbum._id}/approve-album`)
+    .send({});
+  assert.equal(duplicateAlbumApproveResponse.status, 200);
+  assert.equal(duplicateAlbumApproveResponse.body.status, "duplicate-removed");
+  assert.equal(await models.Review.countDocuments({ _id: duplicateReviewAlbum._id }), 0);
+  assert.equal(await models.Album.countDocuments({ url: duplicateReviewAlbum.url }), 1);
+});
+
 test("invalid API login is rejected without creating a session", async () => {
   const server = app();
   const agent = request.agent(server);

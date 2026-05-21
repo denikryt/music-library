@@ -1,13 +1,19 @@
 <script setup>
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAuthStore } from '../../stores/auth'
 
 const route = useRoute()
+const authStore = useAuthStore()
 
-const tabs = [
+const tabs = computed(() => [
   { label: 'Tracks', to: '/tracks', match: ['/tracks', '/list/tracks'] },
   { label: 'Albums', to: '/albums', match: ['/albums', '/list/albums'] },
+  ...(authStore.authenticated
+    ? [{ label: 'Review', to: '/review', match: ['/review', '/list/review'] }]
+    : []),
   { label: 'Artists', to: '/artists', match: ['/artists'] },
-]
+])
 
 function isActive(tab) {
   return tab.match.some(p => route.path === p)
@@ -26,6 +32,7 @@ function isActive(tab) {
       <span class="text-lg leading-none">
         <template v-if="tab.label === 'Tracks'">🎵</template>
         <template v-else-if="tab.label === 'Albums'">💿</template>
+        <template v-else-if="tab.label === 'Review'">📝</template>
         <template v-else-if="tab.label === 'Artists'">🎤</template>
       </span>
       <span>{{ tab.label }}</span>

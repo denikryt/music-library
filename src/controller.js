@@ -1,4 +1,4 @@
-const { Track, Album } = require("./models.js");
+const { Track, Album, Review } = require("./models.js");
 const mongoose = require("mongoose");
 const path = require("path");
 const fs = require("fs");
@@ -405,6 +405,103 @@ class formController {
       ...item,
       isPublished: this.isItemPublished(item),
     }));
+  }
+
+  /**
+   * Build a paginated JSON payload for one collection-oriented API response.
+   *
+   * Tracks, albums, and review should share the same sorting and pagination
+   * semantics so the client stores can stay structurally aligned.
+   */
+  buildCollectionApiResponse = ({ req, items, key, sort = "desc" }) => {
+    const pageSize = 50;
+    const sortedItems = this.sortItemsByAddedAt(items, sort === "asc" ? "asc" : "desc");
+    const total = sortedItems.length;
+    const pageNum = Math.max(1, parseInt(req?.query?.page, 10) || 1);
+    const pageItems = sortedItems.slice((pageNum - 1) * pageSize, pageNum * pageSize);
+
+    return {
+      [key]: pageItems,
+      total,
+      page: pageNum,
+    };
+  }
+
+  /**
+   * Normalize incoming mutable payload fields before persistence.
+   *
+   * Review and collection-specific update handlers need the same tag parsing so
+   * the backend accepts both raw arrays and comma-delimited inputs.
+   */
+  normalizeMutableItemPayload = (rawData) => {
+    const data = { ...rawData };
+    if (typeof data.tags === "string") {
+      data.tags = data.tags.split(",").map(t => t.trim()).filter(Boolean);
+    }
+    return data;
+  }
+
+  /**
+   * Convert a review queue document into a plain payload suitable for the
+   * target working collection.
+   *
+   * Approval must strip queue-only fields and force the destination `type`
+   * because the target collections should never keep review metadata.
+   */
+  buildApprovedItemPayload = (reviewDoc, targetType) => {
+    const sourceDoc = typeof reviewDoc?.toObject === "function"
+      ? reviewDoc.toObject()
+      : { ...(reviewDoc || {}) };
+
+    delete sourceDoc._id;
+    delete sourceDoc.__v;
+    delete sourceDoc.review_required;
+    delete sourceDoc.review_status;
+    delete sourceDoc.review_notes;
+
+    return {
+      ...sourceDoc,
+      type: targetType,
+      review_required: undefined,
+      review_status: undefined,
+      review_notes: undefined,
+    };
+  }
+
+  /**
+   * Approve one review item into its target collection and remove it from the
+   * queue regardless of whether the target already contains the same URL.
+   */
+  approveReviewItem = async ({ id, targetType }) => {
+    const reviewDoc = await this.db.reviewModel.findById(id);
+    if (!reviewDoc) {
+      return { status: "missing" };
+    }
+
+    const targetModel = targetType === "album" ? this.db.albumModel : this.db.trackModel;
+    const reviewUrl = typeof reviewDoc.url === "string" ? reviewDoc.url.trim() : "";
+
+    if (reviewUrl) {
+      const duplicate = await targetModel.findOne({ url: reviewUrl }).lean();
+      if (duplicate) {
+        await this.db.reviewModel.findByIdAndDelete(id);
+        return {
+          status: "duplicate-removed",
+          targetType,
+          duplicateId: String(duplicate._id),
+        };
+      }
+    }
+
+    const payload = this.buildApprovedItemPayload(reviewDoc, targetType);
+    const created = await targetModel.create(payload);
+    await this.db.reviewModel.findByIdAndDelete(id);
+
+    return {
+      status: "approved",
+      targetType,
+      createdId: String(created._id),
+    };
   }
 
   handleTableRequest = async (req, res, dataFetcher, viewContext = {}) => {
@@ -1258,14 +1355,12 @@ class formController {
         }
       }
 
-      items = this.sortItemsByAddedAt(items, sort === 'asc' ? 'asc' : 'desc');
-
-      const pageSize = 50;
-      const total = items.length;
-      const pageNum = Math.max(1, parseInt(page, 10) || 1);
-      const tracks = items.slice((pageNum - 1) * pageSize, pageNum * pageSize);
-
-      res.json({ tracks, total, page: pageNum });
+      res.json(this.buildCollectionApiResponse({
+        req,
+        items,
+        key: "tracks",
+        sort,
+      }));
     } catch (e) {
       console.error(e);
       res.status(500).json({ error: 'Server error' });
@@ -1314,10 +1409,7 @@ class formController {
         return res.status(404).json({ error: 'Not found' });
       }
 
-      const data = { ...req.body };
-      if (typeof data.tags === 'string') {
-        data.tags = data.tags.split(',').map(t => t.trim()).filter(Boolean);
-      }
+      const data = this.normalizeMutableItemPayload(req.body);
 
       const { updatedDoc } = await this.db.updateById(id, data);
       res.json(updatedDoc);
@@ -1345,21 +1437,19 @@ class formController {
 
   apiGetAlbums = async (req, res) => {
     try {
-      const { page = 1, sort = 'desc' } = req.query;
+      const { sort = 'desc' } = req.query;
       const filters = this.parseTagFilters(req);
       let items = await this.db.getAllAlbums();
 
       // Album gallery and album table reuse the same tag-filter semantics as
       // tracks so guest and admin users can pivot on shared taxonomy.
       items = this.applyTagFiltersToItems(items, filters);
-      items = this.sortItemsByAddedAt(items, sort === 'asc' ? 'asc' : 'desc');
-
-      const pageSize = 50;
-      const total = items.length;
-      const pageNum = Math.max(1, parseInt(page, 10) || 1);
-      const albums = items.slice((pageNum - 1) * pageSize, pageNum * pageSize);
-
-      res.json({ albums, total, page: pageNum });
+      res.json(this.buildCollectionApiResponse({
+        req,
+        items,
+        key: "albums",
+        sort,
+      }));
     } catch (e) {
       console.error(e);
       res.status(500).json({ error: 'Server error' });
@@ -1387,10 +1477,7 @@ class formController {
         return res.status(404).json({ error: 'Not found' });
       }
 
-      const data = { ...req.body };
-      if (typeof data.tags === 'string') {
-        data.tags = data.tags.split(',').map(t => t.trim()).filter(Boolean);
-      }
+      const data = this.normalizeMutableItemPayload(req.body);
 
       const { updatedDoc } = await this.db.updateById(id, data);
       res.json(updatedDoc);
@@ -1409,6 +1496,112 @@ class formController {
     } catch (e) {
       console.error(e);
       res.status(500).json({ error: 'Server error' });
+    }
+  }
+
+  /**
+   * Return the review queue with the same paging and tag-filter semantics as
+   * the working track and album collections.
+   */
+  apiGetReview = async (req, res) => {
+    try {
+      const { sort = "desc" } = req.query;
+      const filters = this.parseTagFilters(req);
+      let items = await this.db.getAllReview();
+
+      items = this.applyTagFiltersToItems(items, filters);
+      res.json(this.buildCollectionApiResponse({
+        req,
+        items,
+        key: "review",
+        sort,
+      }));
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+
+  /**
+   * Return one review item from the dedicated review collection only.
+   */
+  apiGetReviewById = async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      const doc = await this.db.findReviewById(req.params.id);
+      if (!doc) return res.status(404).json({ error: "Not found" });
+      res.json(doc);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+
+  /**
+   * Persist changes to one review item without writing into tracks or albums.
+   */
+  apiUpdateReview = async (req, res) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(404).json({ error: "Not found" });
+      }
+
+      const data = this.normalizeMutableItemPayload(req.body);
+      const updatedDoc = await this.db.updateReviewById(id, data);
+      if (!updatedDoc) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      res.json(updatedDoc);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+
+  /**
+   * Approve one review item into the working tracks collection.
+   */
+  apiApproveReviewAsTrack = async (req, res) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(404).json({ error: "Not found" });
+      }
+
+      const result = await this.approveReviewItem({ id, targetType: "track" });
+      if (result.status === "missing") {
+        return res.status(404).json({ error: "Not found" });
+      }
+
+      res.json(result);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+
+  /**
+   * Approve one review item into the working albums collection.
+   */
+  apiApproveReviewAsAlbum = async (req, res) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(404).json({ error: "Not found" });
+      }
+
+      const result = await this.approveReviewItem({ id, targetType: "album" });
+      if (result.status === "missing") {
+        return res.status(404).json({ error: "Not found" });
+      }
+
+      res.json(result);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: "Server error" });
     }
   }
 
@@ -1432,10 +1625,7 @@ class formController {
       if (!mongoose.Types.ObjectId.isValid(id)) {
         return res.status(404).json({ error: 'Not found' });
       }
-      const data = { ...req.body };
-      if (typeof data.tags === 'string') {
-        data.tags = data.tags.split(',').map(t => t.trim()).filter(Boolean);
-      }
+      const data = this.normalizeMutableItemPayload(req.body);
       const { updatedDoc } = await this.db.updateById(id, data);
       res.json(updatedDoc);
     } catch (e) {

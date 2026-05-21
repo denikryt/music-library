@@ -57,3 +57,17 @@ test("gallery card navigation targets read-only view for guests and edit view fo
   assert.equal(buildGalleryItemPath("abc123", false), "/view/abc123");
   assert.equal(buildGalleryItemPath("abc123", true), "/edit/abc123");
 });
+
+test("review gallery navigation keeps review items inside the dedicated review edit path", async () => {
+  const moduleUrl = pathToFileURL(
+    path.join(__dirname, "../client/src/utils/itemCardNavigation.js"),
+  ).href;
+  const { buildGalleryItemPath, isAlbumLikeItem } = await import(moduleUrl);
+
+  assert.equal(
+    buildGalleryItemPath("review123", true, { collection: "review" }),
+    "/review/review123",
+  );
+  assert.equal(isAlbumLikeItem({ type: "album" }), true);
+  assert.equal(isAlbumLikeItem({ type: "track" }), false);
+});

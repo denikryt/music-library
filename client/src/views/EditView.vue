@@ -2,20 +2,24 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTagsStore } from '../stores/tags'
+import { useReviewStore } from '../stores/review'
 import ReadOnlyItemDetails from '../components/items/ReadOnlyItemDetails.vue'
 import TrackForm from '../components/tracks/TrackForm.vue'
 import Toast from '../components/ui/Toast.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import * as tracksApi from '../api/tracks'
 import * as albumsApi from '../api/albums'
+import * as reviewApi from '../api/review'
 
 const props = defineProps({
   readOnly: { type: Boolean, default: false },
+  collection: { type: String, default: '' },
 })
 
 const route = useRoute()
 const router = useRouter()
 const tagsStore = useTagsStore()
+const reviewStore = useReviewStore()
 
 const item = ref(null)
 const loading = ref(true)
@@ -27,10 +31,13 @@ const toast = ref({ visible: false, message: '', type: 'success' })
 const confirmVisible = ref(false)
 
 const isAlbum = computed(() => item.value?.type?.toLowerCase().includes('album'))
+const isReviewCollection = computed(() => props.collection === 'review')
 const viewTitle = computed(() => props.readOnly ? 'Item details' : 'Edit item')
 const viewSubtitle = computed(() => props.readOnly
   ? 'Read-only guest view of the selected library item.'
-  : 'Admin editing mode with full mutation controls.')
+  : isReviewCollection.value
+    ? 'Review queue editing mode with approval controls.'
+    : 'Admin editing mode with full mutation controls.')
 
 /**
  * Surface save state to admins without affecting the guest-only detail mode.
@@ -41,7 +48,11 @@ function showToast(message, type = 'success') {
 
 onMounted(async () => {
   try {
-    const tasks = [tracksApi.getItemById(route.params.id)]
+    const primaryRequest = isReviewCollection.value
+      ? reviewApi.getReviewItemById(route.params.id)
+      : tracksApi.getItemById(route.params.id)
+
+    const tasks = [primaryRequest]
     if (!props.readOnly) {
       tasks.push(tagsStore.fetchTags())
     }
@@ -71,7 +82,11 @@ async function save(form) {
   saving.value = true
   error.value = null
   try {
-    await tracksApi.updateItem(route.params.id, form)
+    if (isReviewCollection.value) {
+      await reviewStore.updateReview(route.params.id, form)
+    } else {
+      await tracksApi.updateItem(route.params.id, form)
+    }
     showToast('Changes were done')
   } catch (e) {
     error.value = e?.response?.data?.error ?? 'Failed to save'
@@ -91,6 +106,40 @@ async function confirmDelete() {
     router.back()
   } catch (e) {
     showToast(e?.response?.data?.error ?? 'Failed to delete', 'error')
+  }
+}
+
+/**
+ * Approve the current review item into the working tracks collection.
+ */
+async function approveAsTrack() {
+  saving.value = true
+  error.value = null
+  try {
+    await reviewStore.approveAsTrack(route.params.id)
+    await router.push('/review')
+  } catch (e) {
+    error.value = e?.response?.data?.error ?? 'Failed to approve as track'
+    showToast('Failed to approve review item', 'error')
+  } finally {
+    saving.value = false
+  }
+}
+
+/**
+ * Approve the current review item into the working albums collection.
+ */
+async function approveAsAlbum() {
+  saving.value = true
+  error.value = null
+  try {
+    await reviewStore.approveAsAlbum(route.params.id)
+    await router.push('/review')
+  } catch (e) {
+    error.value = e?.response?.data?.error ?? 'Failed to approve as album'
+    showToast('Failed to approve review item', 'error')
+  } finally {
+    saving.value = false
   }
 }
 </script>
@@ -113,6 +162,7 @@ async function confirmDelete() {
         v-else
         :track="item"
         :item-id="route.params.id"
+        :collection="props.collection || item.type"
         :all-tags="tagsStore.tags"
         :album-tags="isAlbum ? [] : albumTags"
         :saving="saving"
@@ -120,6 +170,8 @@ async function confirmDelete() {
         @save="save"
         @cancel="router.back()"
         @delete="confirmVisible = true"
+        @approve-track="approveAsTrack"
+        @approve-album="approveAsAlbum"
       />
     </template>
   </div>

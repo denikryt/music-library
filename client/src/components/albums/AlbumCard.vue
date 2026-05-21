@@ -7,6 +7,7 @@ import { buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 
 const props = defineProps({
   album: Object,
+  collection: { type: String, default: 'album' },
   selectedTags: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['toggle-tag'])
@@ -31,7 +32,11 @@ const tagStyles = computed(() => {
 /**
  * Compute the correct album detail route for guest and admin viewers.
  */
-const detailPath = computed(() => buildGalleryItemPath(props.album._id, authStore.authenticated))
+const detailPath = computed(() => buildGalleryItemPath(
+  props.album._id,
+  authStore.authenticated,
+  { collection: props.collection },
+))
 
 /**
  * Open the shared edit screen directly from one album card click.
