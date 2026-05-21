@@ -9,6 +9,8 @@
 const config = require("../../config.js");
 const mongoConnection = require("../../src/db/mongoConnection.js");
 
+const stage1TracksSpotifyCollection = process.env.MONGODB_COLLECTION_TRACKS_SPOTIFY;
+
 /**
  * Build one audit record for a single collection.
  */
@@ -38,7 +40,7 @@ async function runAuditCollections() {
   const connection = await mongoConnection.connect(config.MONGO_DB_NAME);
   const names = [
     config.MONGODB_COLLECTION_TRACKS,
-    config.MONGODB_COLLECTION_TRACKS_SPOTIFY,
+    stage1TracksSpotifyCollection,
     config.MONGODB_COLLECTION_ALBUMS,
     config.MONGODB_COLLECTION_BACKUP,
     config.MONGODB_COLLECTION_REVIEW,

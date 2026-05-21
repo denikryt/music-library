@@ -8,6 +8,8 @@
 const config = require("../../config.js");
 const mongoConnection = require("../../src/db/mongoConnection.js");
 
+const stage1TracksSpotifyCollection = process.env.MONGODB_COLLECTION_TRACKS_SPOTIFY;
+
 /**
  * Copy one collection into a named backup collection.
  *
@@ -48,7 +50,7 @@ async function runBackupCollections() {
       backupName: "tracks_backup_before_review_migration",
     },
     {
-      sourceName: config.MONGODB_COLLECTION_TRACKS_SPOTIFY,
+      sourceName: stage1TracksSpotifyCollection,
       backupName: "tracks_spotify_backup_before_review_migration",
     },
     {

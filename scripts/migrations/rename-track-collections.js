@@ -9,6 +9,8 @@
 const config = require("../../config.js");
 const mongoConnection = require("../../src/db/mongoConnection.js");
 
+const stage1TracksSpotifyCollection = process.env.MONGODB_COLLECTION_TRACKS_SPOTIFY;
+
 /**
  * Validate that one rename step is safe before mutating MongoDB state.
  *
@@ -53,7 +55,7 @@ async function runRenameTrackCollections() {
   });
 
   await renameCollection(connection, {
-    sourceName: config.MONGODB_COLLECTION_TRACKS_SPOTIFY,
+    sourceName: stage1TracksSpotifyCollection,
     targetName: config.MONGODB_COLLECTION_TRACKS,
   });
 }

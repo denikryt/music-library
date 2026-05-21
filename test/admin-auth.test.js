@@ -23,7 +23,6 @@ function configureTestEnv(uri, dbName) {
   process.env.MONGODB_URI = uri;
   process.env.MONGO_DB_NAME = dbName;
   process.env.MONGODB_COLLECTION_TRACKS = "tracks_test";
-  process.env.MONGODB_COLLECTION_TRACKS_SPOTIFY = "tracks_spotify_legacy_test";
   process.env.MONGODB_COLLECTION_ALBUMS = "albums_test";
   process.env.MONGODB_COLLECTION_REVIEW = "review_test";
   process.env.SESSION_SECRET = "test-session-secret";
