@@ -7,9 +7,12 @@
     "test": "test"
   },
   "scripts": {
+    "dev": "vite --host 0.0.0.0 --config client/vite.config.js",
+    "build": "vite build --config client/vite.config.js",
+    "preview": "vite preview --host 0.0.0.0 --config client/vite.config.js",
     "start": "NODE_ENV=production node src/server.js",
     "test": "npm run test:unit && npm run test:db",
-    "test:unit": "node --test test/auth-route-guard.test.js test/gallery-tag-filter.test.js test/table-tag-filter.test.js test/item-preview.test.js test/read-only-item-layout.test.js test/runtime-structure-refactor.test.js test/server-port.test.js test/stage3-admin-auth-integration.test.js",
+    "test:unit": "node --test test/auth-route-guard.test.js test/gallery-tag-filter.test.js test/table-tag-filter.test.js test/frontend-build-config.test.js test/item-preview.test.js test/read-only-item-layout.test.js test/runtime-structure-refactor.test.js test/server-port.test.js test/stage3-admin-auth-integration.test.js",
     "test:db": "npm run test:db:prepare && node --test --test-concurrency=1 test/admin-auth.test.js test/stage1-data-migration.test.js test/stage4-acceptance.test.js",
     "test:db:prepare": "node test/helpers/prepareTestMongoBinary.js"
   },
@@ -42,5 +45,10 @@
       "version": "7.0.14",
       "downloadDir": ".cache/mongodb-binaries"
     }
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.0",
+    "@vitejs/plugin-vue": "^6.0.7",
+    "vite": "^8.0.14"
   }
 }
