@@ -9,3 +9,4 @@ plans/
 AGENTS.md
 .playwright-mcp/
 .cache/
+package-lock.json
