@@ -20,7 +20,7 @@ export const useAlbumsStore = defineStore('albums', () => {
    */
   async function fetchAlbums() {
     return base.fetchCollection({
-      tags: base.selectedTags.value,
+      tags: base.selectedTags.value.join(','),
     })
   }
 

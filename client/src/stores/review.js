@@ -20,7 +20,7 @@ export const useReviewStore = defineStore('review', () => {
    */
   async function fetchReview() {
     return base.fetchCollection({
-      tags: base.selectedTags.value,
+      tags: base.selectedTags.value.join(','),
     })
   }
 

@@ -10,6 +10,7 @@ import Toolbar from '../components/layout/Toolbar.vue'
 import Pagination from '../components/layout/Pagination.vue'
 import { createCollectionRegistry } from '../catalog/collectionRegistry.js'
 import { isAlbumLikeItem } from '../utils/itemCardNavigation.js'
+import { useCollectionTagFiltering } from '../composables/useCollectionTagFiltering.js'
 
 const props = defineProps({ type: String })
 const tracksStore = useTracksStore()
@@ -24,6 +25,7 @@ const registry = createCollectionRegistry({
 
 const collectionEntry = computed(() => registry[props.type] || registry.track)
 const store = computed(() => collectionEntry.value.store)
+const isTrack = computed(() => props.type === 'track')
 
 /**
  * Load the correct dataset for the current gallery mode.
@@ -40,17 +42,12 @@ function onPageChange(p) {
   fetch()
 }
 
-/**
- * Toggle one clicked tag chip through the active collection registry entry.
- *
- * Gallery and table views intentionally share this collection-level contract so
- * tag state, page resets, and fetch behavior remain identical across views.
- */
-function onToggleTag(tag) {
-  collectionEntry.value.toggleTag(tag)
-  collectionEntry.value.resetPage()
-  fetch()
-}
+const { onToggleTag } = useCollectionTagFiltering({
+  collectionEntryRef: collectionEntry,
+  isTrackRef: isTrack,
+  tracksStore,
+  fetch,
+})
 
 onMounted(fetch)
 watch(() => route.path, fetch)

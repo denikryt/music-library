@@ -137,14 +137,12 @@ test("table view source uses collection-aware toggle events instead of manual st
     "utf8",
   );
 
-  assert.match(tableSource, /function onToggleTag\(tag\)/);
-  assert.match(tableSource, /collectionEntry\.value\.toggleTag\(tag\)/);
-  assert.match(tableSource, /collectionEntry\.value\.resetPage\(\)/);
+  assert.match(tableSource, /useCollectionTagFiltering/);
   assert.doesNotMatch(tableSource, /reviewStore\.selectedTags = \[tag\]/);
   assert.doesNotMatch(tableSource, /tracksStore\.selectedTags = \[tag\]/);
   assert.match(tableSource, /@toggle-tag="onToggleTag"/);
-  assert.match(tableSource, /const selectedTags = computed\(\(\) => store\.value\.selectedTags\)/);
-  assert.match(tableSource, /:selected-tags="selectedTags"/);
+  assert.doesNotMatch(tableSource, /const selectedTags = computed/);
+  assert.match(tableSource, /:selected-tags="store\.selectedTags"/);
   assert.match(rowSource, /import TagChipList/);
   assert.match(rowSource, /selectedTags:/);
   assert.match(rowSource, /defineEmits\(\['toggle-tag'\]\)/);
@@ -171,4 +169,50 @@ test("gallery and table item components share the same tag chip implementation",
     assert.doesNotMatch(source, /galleryTagStyle/);
     assert.doesNotMatch(source, /isGalleryTagSelected/);
   }
+});
+
+test("collection stores serialize selected tags consistently for API requests", () => {
+  const storeSources = [
+    "../client/src/stores/tracks.js",
+    "../client/src/stores/albums.js",
+    "../client/src/stores/review.js",
+  ];
+
+  for (const storePath of storeSources) {
+    const source = fs.readFileSync(path.join(__dirname, storePath), "utf8");
+
+    assert.match(source, /tags: base\.selectedTags\.value\.join\(', '\)|tags: base\.selectedTags\.value\.join\(','\),/);
+    assert.doesNotMatch(source, /tags: base\.selectedTags\.value,/, `${storePath} must not pass raw arrays to axios params`);
+  }
+});
+
+test("backend tag parsing accepts comma, repeated, and bracketed axios array params", () => {
+  const { parseTagFilters } = require("../src/services/catalogQueryService.js");
+
+  assert.deepEqual(parseTagFilters({ tags: "Andean,Bolivia" }).tags, ["Andean", "Bolivia"]);
+  assert.deepEqual(parseTagFilters({ tags: ["Andean", "Bolivia"] }).tags, ["Andean", "Bolivia"]);
+  assert.deepEqual(parseTagFilters({ tags: ["Andean,Bolivia"] }).tags, ["Andean", "Bolivia"]);
+  assert.deepEqual(parseTagFilters({ "tags[]": ["Andean", "Bolivia"] }).tags, ["Andean", "Bolivia"]);
+});
+
+test("gallery and table views use the shared tag filtering composable", () => {
+  const gallerySource = fs.readFileSync(
+    path.join(__dirname, "../client/src/views/GalleryView.vue"),
+    "utf8",
+  );
+  const tableSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/views/TableView.vue"),
+    "utf8",
+  );
+  const composableSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/composables/useCollectionTagFiltering.js"),
+    "utf8",
+  );
+
+  assert.match(gallerySource, /useCollectionTagFiltering/);
+  assert.match(tableSource, /useCollectionTagFiltering/);
+  assert.match(composableSource, /collectionEntryRef\.value\.toggleTag\(tag\)/);
+  assert.match(composableSource, /collectionEntryRef\.value\.resetPage\(\)/);
+  assert.match(tableSource, /:selected-tags="store\.selectedTags"/);
+  assert.doesNotMatch(tableSource, /:selected-tags="selectedTags"/);
 });

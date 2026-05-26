@@ -56,10 +56,15 @@ function sortItemsByAddedAt(items, order = "desc") {
  * Parse tag filter query parameters into a normalized selection object.
  */
 function parseTagFilters(query = {}) {
-  const raw = query.tags;
+  const raw = query.tags ?? query["tags[]"];
   let tags = [];
+
+  // Axios/browser clients may serialize arrays either as repeated `tags`
+  // values, a comma-separated `tags` string, or bracketed `tags[]` params.
+  // The API accepts all of them so collection filtering cannot depend on one
+  // client-side serializer detail.
   if (Array.isArray(raw)) {
-    tags = raw;
+    tags = raw.flatMap((tag) => (typeof tag === "string" ? tag.split(",") : [tag]));
   } else if (typeof raw === "string" && raw.length) {
     tags = raw.split(",");
   }

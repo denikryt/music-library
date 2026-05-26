@@ -10,6 +10,7 @@ import TrackRow from '../components/tracks/TrackRow.vue'
 import Toolbar from '../components/layout/Toolbar.vue'
 import Pagination from '../components/layout/Pagination.vue'
 import { createCollectionRegistry } from '../catalog/collectionRegistry.js'
+import { useCollectionTagFiltering } from '../composables/useCollectionTagFiltering.js'
 
 const props = defineProps({ type: String })
 const tracksStore = useTracksStore()
@@ -26,7 +27,6 @@ const registry = createCollectionRegistry({
 
 const collectionEntry = computed(() => registry[props.type] || registry.track)
 const store = computed(() => collectionEntry.value.store)
-const selectedTags = computed(() => store.value.selectedTags)
 const isTrack = computed(() => props.type === 'track')
 const isReview = computed(() => props.type === 'review')
 
@@ -61,27 +61,16 @@ function clearFilter() {
   filterOpen.value = false
 }
 
-/**
- * Toggle one row tag through the active collection registry entry.
- *
- * Table rows intentionally share the gallery tag contract: one click toggles a
- * tag, multiple tags accumulate, and the active collection reloads from page 1.
- */
-function onToggleTag(tag) {
-  collectionEntry.value.toggleTag(tag)
-  collectionEntry.value.resetPage()
-
-  // A concrete track tag replaces the special untagged-only filter state.
-  if (isTrack.value) {
-    tracksStore.includeUntagged = false
-  }
-
-  fetch()
-}
-
 function fetch() {
   return collectionEntry.value.fetch()
 }
+
+const { onToggleTag } = useCollectionTagFiltering({
+  collectionEntryRef: collectionEntry,
+  isTrackRef: isTrack,
+  tracksStore,
+  fetch,
+})
 
 function onPageChange(p) {
   store.value.page = p
@@ -135,7 +124,7 @@ watch(() => route.path, fetch)
             :key="item._id"
             :track="item"
             :collection="props.type"
-            :selected-tags="selectedTags"
+            :selected-tags="store.selectedTags"
             :show-album="isTrack || (isReview && !item.type?.toLowerCase().includes('album'))"
             @toggle-tag="onToggleTag"
           />
