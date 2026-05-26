@@ -28,7 +28,9 @@ function createSessionMiddleware() {
     rolling: true,
     cookie: {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      // `auto` keeps localhost HTTP usable while still marking cookies secure
+      // on real HTTPS requests in production deployments.
+      secure: process.env.NODE_ENV === "production" ? "auto" : false,
       sameSite: "lax",
       maxAge: SESSION_TTL_SECONDS * 1000,
     },

@@ -10,6 +10,7 @@ const botModule = require("./bot/bot.js");
 const { catalogController } = require("./controllers/catalogController.js");
 const { reviewController } = require("./controllers/reviewController.js");
 const { discordController } = require("./controllers/discordController.js");
+const { spotifyImportController } = require("./controllers/spotifyImportController.js");
 
 /**
  * Build the application router with injected auth handlers.
@@ -32,6 +33,9 @@ function createRouter({ requireAdmin, authController }) {
   router.get("/api/artists", catalogController.getArtists);
 
   // Protected API writes and privileged metadata routes.
+  router.get("/api/spotify/import/start", requireAdmin, spotifyImportController.startImport);
+  router.get("/api/spotify/import/callback", requireAdmin, spotifyImportController.handleCallback);
+  router.get("/api/spotify/import/status", requireAdmin, spotifyImportController.getImportStatus);
   router.post("/api/tracks", requireAdmin, catalogController.createTrack);
   router.put("/api/tracks/:id", requireAdmin, catalogController.updateTrack);
   router.delete("/api/tracks/:id", requireAdmin, catalogController.deleteTrack);

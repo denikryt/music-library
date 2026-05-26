@@ -11,9 +11,10 @@
     "build": "vite build --config client/vite.config.js",
     "preview": "vite preview --host 0.0.0.0 --config client/vite.config.js",
     "start": "NODE_ENV=production node src/server.js",
+    "start:debug": "SPOTIFY_IMPORT_DEBUG=1 NODE_ENV=production node src/server.js",
     "test": "npm run test:unit && npm run test:db",
     "test:unit": "node --test test/auth-route-guard.test.js test/gallery-tag-filter.test.js test/table-tag-filter.test.js test/frontend-build-config.test.js test/item-preview.test.js test/read-only-item-layout.test.js test/runtime-structure-refactor.test.js test/server-port.test.js test/stage3-admin-auth-integration.test.js",
-    "test:db": "npm run test:db:prepare && node --test --test-concurrency=1 test/admin-auth.test.js test/stage1-data-migration.test.js test/stage4-acceptance.test.js",
+    "test:db": "npm run test:db:prepare && node --test --test-concurrency=1 test/admin-auth.test.js test/spotify-import.test.js test/stage1-data-migration.test.js test/stage4-acceptance.test.js",
     "test:db:prepare": "node test/helpers/prepareTestMongoBinary.js"
   },
   "repository": {

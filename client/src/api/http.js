@@ -35,11 +35,16 @@ export function isProtectedUnauthorizedRequest(requestConfig = {}) {
     return false
   }
 
-  // Public reads, including review browsing, must stay guest-accessible.
+  // Public reads stay guest-accessible. Everything else should be treated as
+  // an expired/stale admin session and force the SPA back through login.
   if (method === 'get') {
-    if (requestPath.startsWith('/api/discord')) return true
-    if (requestPath.startsWith('/discord/')) return true
-    return false
+    if (requestPath.startsWith('/api/auth/session')) return false
+    if (requestPath.startsWith('/api/tracks')) return false
+    if (requestPath.startsWith('/api/albums')) return false
+    if (requestPath.startsWith('/api/review')) return false
+    if (requestPath.startsWith('/api/tags')) return false
+    if (requestPath.startsWith('/api/artists')) return false
+    return true
   }
 
   return true

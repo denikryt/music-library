@@ -35,6 +35,19 @@ test("public review reads are not treated as protected unauthorized actions", as
   );
 });
 
+test("protected spotify import reads are treated as admin-only unauthorized actions", async () => {
+  const { isProtectedUnauthorizedRequest } = await loadHttpModule();
+
+  assert.equal(
+    isProtectedUnauthorizedRequest({ url: "/spotify/import/start", method: "get", baseURL: "/api" }),
+    true,
+  );
+  assert.equal(
+    isProtectedUnauthorizedRequest({ url: "/spotify/import/status", method: "get", baseURL: "/api" }),
+    true,
+  );
+});
+
 test("protected admin mutations trigger auth reset and redirect to login", async () => {
   const { recoverFromUnauthorizedResponse } = await loadHttpModule();
 

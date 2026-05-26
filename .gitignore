@@ -4,6 +4,7 @@
 /client/node_modules
 /client/dist
 /.venv
+/logs
 plans/
 .claude/
 AGENTS.md

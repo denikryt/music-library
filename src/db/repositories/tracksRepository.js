@@ -35,6 +35,16 @@ class TracksRepository extends BaseRepository {
   }
 
   /**
+   * Create one imported Spotify track with the standard repository path.
+   *
+   * Import flows stay explicit so service code does not reach into the
+   * underlying Mongoose model directly or bypass repository-level conventions.
+   */
+  async createImportedTrack(data) {
+    return this.create(data);
+  }
+
+  /**
    * Update one track with validators enabled and return the fresh document.
    */
   async updateTrackById(id, data) {

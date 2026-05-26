@@ -17,6 +17,21 @@ let authService;
 let models;
 
 /**
+ * Clear cached modules so env-sensitive boot code is rebuilt for each mode.
+ */
+function clearAppModuleCache() {
+  for (const modulePath of [
+    "../config.js",
+    "../src/models.js",
+    "../src/app.js",
+    "../src/auth/service.js",
+    "../src/auth/middleware.js",
+  ]) {
+    delete require.cache[require.resolve(modulePath)];
+  }
+}
+
+/**
  * Reset process env for the temporary test app before modules are loaded.
  */
 function configureTestEnv(uri, dbName) {
@@ -34,16 +49,7 @@ test.before(async () => {
   mongoServer = await createTestMongoServer();
   const dbName = "music_library_auth_test";
   configureTestEnv(mongoServer.getUri(), dbName);
-
-  // Clear cached modules so the app picks up the test env variables.
-  for (const modulePath of [
-    "../config.js",
-    "../src/models.js",
-    "../src/app.js",
-    "../src/auth/service.js",
-  ]) {
-    delete require.cache[require.resolve(modulePath)];
-  }
+  clearAppModuleCache();
 
   ({ createApp: app } = require("../src/app.js"));
   authService = require("../src/auth/service.js");
@@ -88,6 +94,36 @@ test("admin login redirects straight into the working catalog instead of a dashb
 
   assert.equal(loginResponse.status, 200);
   assert.equal(loginResponse.body.redirectPath, "/tracks");
+});
+
+test("production-mode localhost login persists the session over plain http", async () => {
+  const dbName = "music_library_auth_test";
+  configureTestEnv(mongoServer.getUri(), dbName);
+  process.env.NODE_ENV = "production";
+  clearAppModuleCache();
+
+  const { createApp } = require("../src/app.js");
+  const productionAuthService = require("../src/auth/service.js");
+  const server = createApp();
+  const agent = request.agent(server);
+
+  await productionAuthService.createAdmin({
+    username: "admin",
+    password: "secret-password",
+  });
+
+  const loginResponse = await agent
+    .post("/api/auth/login")
+    .send({ username: "admin", password: "secret-password" });
+
+  assert.equal(loginResponse.status, 200);
+
+  const protectedResponse = await agent.get("/api/spotify/import/start");
+  assert.equal(protectedResponse.status, 200);
+  assert.equal(typeof protectedResponse.body.authorizationUrl, "string");
+
+  configureTestEnv(mongoServer.getUri(), dbName);
+  clearAppModuleCache();
 });
 
 test("legacy server-rendered asset routes are removed with the old frontend", async () => {

@@ -35,6 +35,16 @@ class AlbumsRepository extends BaseRepository {
   }
 
   /**
+   * Create one imported Spotify album with the standard repository path.
+   *
+   * Keeping Spotify writes inside the repository avoids leaking raw model
+   * access into controllers and import orchestration services.
+   */
+  async createImportedAlbum(data) {
+    return this.create(data);
+  }
+
+  /**
    * Update one album with validators enabled and return the fresh document.
    */
   async updateAlbumById(id, data) {
