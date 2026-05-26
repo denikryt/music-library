@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useTracksStore } from '../../stores/tracks'
 import { useAlbumsStore } from '../../stores/albums'
 import { useAuthStore } from '../../stores/auth'
@@ -13,6 +13,7 @@ const props = defineProps({
   showAlbum: Boolean,
   collection: { type: String, default: 'track' },
   selectedTags: { type: Array, default: () => [] },
+  toggleTagHandler: { type: Function, default: null },
 })
 const emit = defineEmits(['toggle-tag'])
 
@@ -23,6 +24,30 @@ const router = useRouter()
 const confirmVisible = ref(false)
 
 const isPublished = props.track.published || props.track.discordThreadId || props.track.discordThreadUrl
+
+/**
+ * Normalize the row tag source before handing it to the shared chip renderer.
+ *
+ * Album and track documents share the same `tags` contract, but defensive
+ * normalization keeps rows stable when an imported document omits the field.
+ */
+const rowTags = computed(() => Array.isArray(props.track?.tags) ? props.track.tags : [])
+
+/**
+ * Forward row chip clicks through an explicit callback and the legacy event.
+ *
+ * The callback is the primary runtime path used by table rows. It avoids any
+ * ambiguity around component event forwarding inside table fragments while the
+ * emitted event keeps the row usable by tests or future parent components.
+ */
+function handleToggleTag(tag) {
+  if (props.toggleTagHandler) {
+    props.toggleTagHandler(tag)
+    return
+  }
+
+  emit('toggle-tag', tag)
+}
 
 async function doDelete() {
   confirmVisible.value = false
@@ -79,12 +104,12 @@ function openPublishForm() {
     <!-- Tags -->
     <td class="px-4 py-2">
       <TagChipList
-        :tags="track.tags || []"
+        :tags="rowTags"
         :selected-tags="selectedTags"
         container-class="flex flex-wrap gap-1"
         chip-class="cursor-pointer text-xs rounded px-1.5 py-0.5 transition hover:brightness-110"
         empty-label="—"
-        @toggle-tag="emit('toggle-tag', $event)"
+        @toggle-tag="handleToggleTag"
       />
     </td>
 

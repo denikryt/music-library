@@ -141,16 +141,20 @@ test("table view source uses collection-aware toggle events instead of manual st
   assert.doesNotMatch(tableSource, /reviewStore\.selectedTags = \[tag\]/);
   assert.doesNotMatch(tableSource, /tracksStore\.selectedTags = \[tag\]/);
   assert.match(tableSource, /@toggle-tag="onToggleTag"/);
-  assert.doesNotMatch(tableSource, /const selectedTags = computed/);
-  assert.match(tableSource, /:selected-tags="store\.selectedTags"/);
+  assert.match(tableSource, /const selectedTags = computed/);
+  assert.match(tableSource, /:selected-tags="selectedTags"/);
+  assert.match(tableSource, /:toggle-tag-handler="onToggleTag"/);
   assert.match(rowSource, /import TagChipList/);
   assert.match(rowSource, /selectedTags:/);
   assert.match(rowSource, /defineEmits\(\['toggle-tag'\]\)/);
   assert.match(rowSource, /<TagChipList/);
-  assert.match(rowSource, /@toggle-tag="emit\('toggle-tag', \$event\)"/);
+  assert.match(rowSource, /toggleTagHandler:/);
+  assert.match(rowSource, /function handleToggleTag/);
+  assert.match(rowSource, /@toggle-tag="handleToggleTag"/);
   assert.match(tagChipSource, /galleryTagStyle/);
   assert.match(tagChipSource, /isGalleryTagSelected/);
-  assert.match(tagChipSource, /@click\.stop="toggleTag\(tag\)"/);
+  assert.match(tagChipSource, /@click\.prevent\.stop="toggleTag\(tag\)"/);
+  assert.match(tagChipSource, /:data-selected="isSelected\(tag\) \? 'true' : 'false'"/);
 });
 
 test("gallery and table item components share the same tag chip implementation", () => {
@@ -213,6 +217,6 @@ test("gallery and table views use the shared tag filtering composable", () => {
   assert.match(tableSource, /useCollectionTagFiltering/);
   assert.match(composableSource, /collectionEntryRef\.value\.toggleTag\(tag\)/);
   assert.match(composableSource, /collectionEntryRef\.value\.resetPage\(\)/);
-  assert.match(tableSource, /:selected-tags="store\.selectedTags"/);
-  assert.doesNotMatch(tableSource, /:selected-tags="selectedTags"/);
+  assert.match(tableSource, /:selected-tags="selectedTags"/);
+  assert.match(tableSource, /:toggle-tag-handler="onToggleTag"/);
 });

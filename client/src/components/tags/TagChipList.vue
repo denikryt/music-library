@@ -26,6 +26,16 @@ function toggleTag(tag) {
 }
 
 /**
+ * Return whether one visible chip represents an active filter.
+ *
+ * The template uses the same predicate for accessibility metadata and visual
+ * style so selected-state rendering cannot drift from toggle semantics.
+ */
+function isSelected(tag) {
+  return isGalleryTagSelected(props.selectedTags, tag)
+}
+
+/**
  * Compute active/inactive tag styles once from the shared filter helpers.
  *
  * This ensures every view uses identical selected-tag comparison and selected
@@ -36,7 +46,7 @@ const tagStyles = computed(() => {
   for (const tag of props.tags || []) {
     styles.set(
       tag,
-      galleryTagStyle(tag, isGalleryTagSelected(props.selectedTags, tag)),
+      galleryTagStyle(tag, isSelected(tag)),
     )
   }
   return styles
@@ -51,7 +61,9 @@ const tagStyles = computed(() => {
       type="button"
       :style="tagStyles.get(tag)"
       :class="chipClass"
-      @click.stop="toggleTag(tag)"
+      :aria-pressed="isSelected(tag)"
+      :data-selected="isSelected(tag) ? 'true' : 'false'"
+      @click.prevent.stop="toggleTag(tag)"
     >
       {{ tag }}
     </button>

@@ -30,6 +30,15 @@ const store = computed(() => collectionEntry.value.store)
 const isTrack = computed(() => props.type === 'track')
 const isReview = computed(() => props.type === 'review')
 
+/**
+ * Expose the active collection's selected tag array directly to table rows.
+ *
+ * Rows are keyed by this value so tag chip styling cannot lag behind a filter
+ * change even when the visible dataset is replaced by an async fetch.
+ */
+const selectedTags = computed(() => store.value.selectedTags)
+const selectedTagKey = computed(() => selectedTags.value.join('|'))
+
 // tag filter state (only for tracks)
 const filterOpen = ref(false)
 const filterTagSearch = ref('')
@@ -121,11 +130,12 @@ watch(() => route.path, fetch)
         <tbody>
           <TrackRow
             v-for="item in store.items"
-            :key="item._id"
+            :key="`${props.type}:${item._id}:${selectedTagKey}`"
             :track="item"
             :collection="props.type"
-            :selected-tags="store.selectedTags"
+            :selected-tags="selectedTags"
             :show-album="isTrack || (isReview && !item.type?.toLowerCase().includes('album'))"
+            :toggle-tag-handler="onToggleTag"
             @toggle-tag="onToggleTag"
           />
         </tbody>
