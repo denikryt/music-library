@@ -28,7 +28,6 @@
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-session": "^1.19.0",
-    "mongodb-memory-server": "^11.1.0",
     "mongodb-memory-server-core": "^11.1.0",
     "mongoose": "^9.6.2",
     "pinia": "^3.0.4",
