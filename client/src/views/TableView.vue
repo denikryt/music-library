@@ -10,7 +10,6 @@ import TrackRow from '../components/tracks/TrackRow.vue'
 import Toolbar from '../components/layout/Toolbar.vue'
 import Pagination from '../components/layout/Pagination.vue'
 import { createCollectionRegistry } from '../catalog/collectionRegistry.js'
-import { useCollectionTagFiltering } from '../composables/useCollectionTagFiltering.js'
 
 const props = defineProps({ type: String })
 const tracksStore = useTracksStore()
@@ -29,15 +28,6 @@ const collectionEntry = computed(() => registry[props.type] || registry.track)
 const store = computed(() => collectionEntry.value.store)
 const isTrack = computed(() => props.type === 'track')
 const isReview = computed(() => props.type === 'review')
-
-/**
- * Expose the active collection's selected tag array directly to table rows.
- *
- * Rows are keyed by this value so tag chip styling cannot lag behind a filter
- * change even when the visible dataset is replaced by an async fetch.
- */
-const selectedTags = computed(() => store.value.selectedTags)
-const selectedTagKey = computed(() => selectedTags.value.join('|'))
 
 // tag filter state (only for tracks)
 const filterOpen = ref(false)
@@ -73,13 +63,6 @@ function clearFilter() {
 function fetch() {
   return collectionEntry.value.fetch()
 }
-
-const { onToggleTag } = useCollectionTagFiltering({
-  collectionEntryRef: collectionEntry,
-  isTrackRef: isTrack,
-  tracksStore,
-  fetch,
-})
 
 function onPageChange(p) {
   store.value.page = p
@@ -130,13 +113,10 @@ watch(() => route.path, fetch)
         <tbody>
           <TrackRow
             v-for="item in store.items"
-            :key="`${props.type}:${item._id}:${selectedTagKey}`"
+            :key="`${props.type}:${item._id}`"
             :track="item"
             :collection="props.type"
-            :selected-tags="selectedTags"
             :show-album="isTrack || (isReview && !item.type?.toLowerCase().includes('album'))"
-            :toggle-tag-handler="onToggleTag"
-            @toggle-tag="onToggleTag"
           />
         </tbody>
       </table>

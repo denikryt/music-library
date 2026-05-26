@@ -10,7 +10,6 @@ import Toolbar from '../components/layout/Toolbar.vue'
 import Pagination from '../components/layout/Pagination.vue'
 import { createCollectionRegistry } from '../catalog/collectionRegistry.js'
 import { isAlbumLikeItem } from '../utils/itemCardNavigation.js'
-import { useCollectionTagFiltering } from '../composables/useCollectionTagFiltering.js'
 
 const props = defineProps({ type: String })
 const tracksStore = useTracksStore()
@@ -25,7 +24,6 @@ const registry = createCollectionRegistry({
 
 const collectionEntry = computed(() => registry[props.type] || registry.track)
 const store = computed(() => collectionEntry.value.store)
-const isTrack = computed(() => props.type === 'track')
 
 /**
  * Load the correct dataset for the current gallery mode.
@@ -41,13 +39,6 @@ function onPageChange(p) {
   store.value.page = p
   fetch()
 }
-
-const { onToggleTag } = useCollectionTagFiltering({
-  collectionEntryRef: collectionEntry,
-  isTrackRef: isTrack,
-  tracksStore,
-  fetch,
-})
 
 onMounted(fetch)
 watch(() => route.path, fetch)
@@ -68,8 +59,6 @@ watch(() => route.path, fetch)
         v-for="item in albumsStore.items"
         :key="item._id"
         :album="item"
-        :selected-tags="albumsStore.selectedTags"
-        @toggle-tag="onToggleTag"
       />
     </template>
     <template v-else-if="props.type === 'review'">
@@ -78,15 +67,11 @@ watch(() => route.path, fetch)
           v-if="isAlbumLikeItem(item)"
           :album="item"
           :collection="'review'"
-          :selected-tags="reviewStore.selectedTags"
-          @toggle-tag="onToggleTag"
         />
         <TrackCard
           v-else
           :track="item"
           :collection="'review'"
-          :selected-tags="reviewStore.selectedTags"
-          @toggle-tag="onToggleTag"
         />
       </template>
     </template>
@@ -95,8 +80,6 @@ watch(() => route.path, fetch)
         v-for="item in tracksStore.items"
         :key="item._id"
         :track="item"
-        :selected-tags="tracksStore.selectedTags"
-        @toggle-tag="onToggleTag"
       />
     </template>
   </div>

@@ -4,7 +4,7 @@ import { useTracksStore } from '../../stores/tracks'
 import { useAlbumsStore } from '../../stores/albums'
 import { useAuthStore } from '../../stores/auth'
 import { useRouter } from 'vue-router'
-import TagChipList from '../tags/TagChipList.vue'
+import CollectionTagChips from '../tags/CollectionTagChips.vue'
 import { buildDiscordPostPath, buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
 
@@ -12,11 +12,7 @@ const props = defineProps({
   track: Object,
   showAlbum: Boolean,
   collection: { type: String, default: 'track' },
-  selectedTags: { type: Array, default: () => [] },
-  toggleTagHandler: { type: Function, default: null },
 })
-const emit = defineEmits(['toggle-tag'])
-
 const tracksStore = useTracksStore()
 const albumsStore = useAlbumsStore()
 const authStore = useAuthStore()
@@ -32,22 +28,6 @@ const isPublished = props.track.published || props.track.discordThreadId || prop
  * normalization keeps rows stable when an imported document omits the field.
  */
 const rowTags = computed(() => Array.isArray(props.track?.tags) ? props.track.tags : [])
-
-/**
- * Forward row chip clicks through an explicit callback and the legacy event.
- *
- * The callback is the primary runtime path used by table rows. It avoids any
- * ambiguity around component event forwarding inside table fragments while the
- * emitted event keeps the row usable by tests or future parent components.
- */
-function handleToggleTag(tag) {
-  if (props.toggleTagHandler) {
-    props.toggleTagHandler(tag)
-    return
-  }
-
-  emit('toggle-tag', tag)
-}
 
 async function doDelete() {
   confirmVisible.value = false
@@ -103,13 +83,12 @@ function openPublishForm() {
 
     <!-- Tags -->
     <td class="px-4 py-2">
-      <TagChipList
+      <CollectionTagChips
         :tags="rowTags"
-        :selected-tags="selectedTags"
+        :collection="collection"
         container-class="flex flex-wrap gap-1"
         chip-class="cursor-pointer text-xs rounded px-1.5 py-0.5 transition hover:brightness-110"
         empty-label="—"
-        @toggle-tag="handleToggleTag"
       />
     </td>
 

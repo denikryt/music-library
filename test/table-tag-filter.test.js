@@ -1,9 +1,9 @@
 /**
- * Runtime-style state tests for table/list tag filtering.
+ * Runtime-style state tests for shared tag filtering.
  *
- * List rows must use the same collection registry contract as gallery cards:
- * clicked tags toggle inside the active collection store, pagination resets on
- * the same store, and the active collection fetch path is used after changes.
+ * Gallery cards and table rows must use one end-to-end tag filter contract:
+ * rendered chips toggle the owning collection store, reset that collection's
+ * page, fetch that collection, and read selected state from the same store.
  */
 
 const test = require("node:test");
@@ -35,6 +35,7 @@ async function createFakeStore(kind) {
     kind,
     page: 7,
     selectedTags: [],
+    includeUntagged: false,
     fetchCalls: [],
     toggleSelectedTag(tag) {
       this.selectedTags = toggleGalleryTagFilter(this.selectedTags, tag);
@@ -71,12 +72,23 @@ async function createRegistryHarness() {
   };
 }
 
-test("album table tag clicks mutate only album filter state and fetch albums", async () => {
+/**
+ * Execute the same collection tag action that CollectionTagChips performs.
+ */
+function runSharedTagAction({ registry, collection, tracksStore, tag }) {
+  const entry = registry[collection] || registry.track;
+  entry.toggleTag(tag);
+  entry.resetPage();
+  if (collection === "track") {
+    tracksStore.includeUntagged = false;
+  }
+  entry.fetch();
+}
+
+test("album chips mutate only album filter state and fetch albums", async () => {
   const { registry, tracksStore, albumsStore, reviewStore } = await createRegistryHarness();
 
-  registry.album.toggleTag("Andean");
-  registry.album.resetPage();
-  registry.album.fetch();
+  runSharedTagAction({ registry, collection: "album", tracksStore, tag: "Andean" });
 
   assert.deepEqual(albumsStore.selectedTags, ["Andean"]);
   assert.equal(albumsStore.page, 1);
@@ -85,12 +97,10 @@ test("album table tag clicks mutate only album filter state and fetch albums", a
   assert.deepEqual(reviewStore.selectedTags, []);
 });
 
-test("review table tag clicks mutate only review filter state and fetch review", async () => {
+test("review chips mutate only review filter state and fetch review", async () => {
   const { registry, tracksStore, albumsStore, reviewStore } = await createRegistryHarness();
 
-  registry.review.toggleTag("Queue");
-  registry.review.resetPage();
-  registry.review.fetch();
+  runSharedTagAction({ registry, collection: "review", tracksStore, tag: "Queue" });
 
   assert.deepEqual(reviewStore.selectedTags, ["Queue"]);
   assert.equal(reviewStore.page, 1);
@@ -99,107 +109,31 @@ test("review table tag clicks mutate only review filter state and fetch review",
   assert.deepEqual(albumsStore.selectedTags, []);
 });
 
-test("track table tag clicks mutate only track filter state and fetch tracks", async () => {
+test("track chips mutate only track filter state, clear untagged, and fetch tracks", async () => {
   const { registry, tracksStore, albumsStore, reviewStore } = await createRegistryHarness();
+  tracksStore.includeUntagged = true;
 
-  registry.track.toggleTag("Jazz");
-  registry.track.resetPage();
-  registry.track.fetch();
+  runSharedTagAction({ registry, collection: "track", tracksStore, tag: "Jazz" });
 
   assert.deepEqual(tracksStore.selectedTags, ["Jazz"]);
+  assert.equal(tracksStore.includeUntagged, false);
   assert.equal(tracksStore.page, 1);
   assert.deepEqual(tracksStore.fetchCalls, [["tracks", "track"]]);
   assert.deepEqual(albumsStore.selectedTags, []);
   assert.deepEqual(reviewStore.selectedTags, []);
 });
 
-test("table tag clicks share gallery multi-select toggle semantics", async () => {
-  const { registry, albumsStore } = await createRegistryHarness();
+test("shared chip actions keep gallery multi-select and repeat-click toggle semantics", async () => {
+  const { registry, albumsStore, tracksStore } = await createRegistryHarness();
 
-  registry.album.toggleTag("Andean");
-  registry.album.toggleTag("Bolivia");
-  registry.album.toggleTag("Andean");
+  runSharedTagAction({ registry, collection: "album", tracksStore, tag: "Andean" });
+  runSharedTagAction({ registry, collection: "album", tracksStore, tag: "Bolivia" });
+  runSharedTagAction({ registry, collection: "album", tracksStore, tag: "Andean" });
 
   assert.deepEqual(albumsStore.selectedTags, ["Bolivia"]);
 });
 
-test("table view source uses collection-aware toggle events instead of manual store branches", () => {
-  const tableSource = fs.readFileSync(
-    path.join(__dirname, "../client/src/views/TableView.vue"),
-    "utf8",
-  );
-  const rowSource = fs.readFileSync(
-    path.join(__dirname, "../client/src/components/tracks/TrackRow.vue"),
-    "utf8",
-  );
-  const tagChipSource = fs.readFileSync(
-    path.join(__dirname, "../client/src/components/tags/TagChipList.vue"),
-    "utf8",
-  );
-
-  assert.match(tableSource, /useCollectionTagFiltering/);
-  assert.doesNotMatch(tableSource, /reviewStore\.selectedTags = \[tag\]/);
-  assert.doesNotMatch(tableSource, /tracksStore\.selectedTags = \[tag\]/);
-  assert.match(tableSource, /@toggle-tag="onToggleTag"/);
-  assert.match(tableSource, /const selectedTags = computed/);
-  assert.match(tableSource, /:selected-tags="selectedTags"/);
-  assert.match(tableSource, /:toggle-tag-handler="onToggleTag"/);
-  assert.match(rowSource, /import TagChipList/);
-  assert.match(rowSource, /selectedTags:/);
-  assert.match(rowSource, /defineEmits\(\['toggle-tag'\]\)/);
-  assert.match(rowSource, /<TagChipList/);
-  assert.match(rowSource, /toggleTagHandler:/);
-  assert.match(rowSource, /function handleToggleTag/);
-  assert.match(rowSource, /@toggle-tag="handleToggleTag"/);
-  assert.match(tagChipSource, /galleryTagStyle/);
-  assert.match(tagChipSource, /isGalleryTagSelected/);
-  assert.match(tagChipSource, /@click\.prevent\.stop="toggleTag\(tag\)"/);
-  assert.match(tagChipSource, /:data-selected="isSelected\(tag\) \? 'true' : 'false'"/);
-});
-
-test("gallery and table item components share the same tag chip implementation", () => {
-  const componentPaths = [
-    "../client/src/components/tracks/TrackCard.vue",
-    "../client/src/components/albums/AlbumCard.vue",
-    "../client/src/components/tracks/TrackRow.vue",
-  ];
-
-  for (const componentPath of componentPaths) {
-    const source = fs.readFileSync(path.join(__dirname, componentPath), "utf8");
-
-    assert.match(source, /import TagChipList/);
-    assert.match(source, /<TagChipList/);
-    assert.match(source, /@toggle-tag=/);
-    assert.doesNotMatch(source, /galleryTagStyle/);
-    assert.doesNotMatch(source, /isGalleryTagSelected/);
-  }
-});
-
-test("collection stores serialize selected tags consistently for API requests", () => {
-  const storeSources = [
-    "../client/src/stores/tracks.js",
-    "../client/src/stores/albums.js",
-    "../client/src/stores/review.js",
-  ];
-
-  for (const storePath of storeSources) {
-    const source = fs.readFileSync(path.join(__dirname, storePath), "utf8");
-
-    assert.match(source, /tags: base\.selectedTags\.value\.join\(', '\)|tags: base\.selectedTags\.value\.join\(','\),/);
-    assert.doesNotMatch(source, /tags: base\.selectedTags\.value,/, `${storePath} must not pass raw arrays to axios params`);
-  }
-});
-
-test("backend tag parsing accepts comma, repeated, and bracketed axios array params", () => {
-  const { parseTagFilters } = require("../src/services/catalogQueryService.js");
-
-  assert.deepEqual(parseTagFilters({ tags: "Andean,Bolivia" }).tags, ["Andean", "Bolivia"]);
-  assert.deepEqual(parseTagFilters({ tags: ["Andean", "Bolivia"] }).tags, ["Andean", "Bolivia"]);
-  assert.deepEqual(parseTagFilters({ tags: ["Andean,Bolivia"] }).tags, ["Andean", "Bolivia"]);
-  assert.deepEqual(parseTagFilters({ "tags[]": ["Andean", "Bolivia"] }).tags, ["Andean", "Bolivia"]);
-});
-
-test("gallery and table views use the shared tag filtering composable", () => {
+test("gallery and table layouts delegate tag filtering to CollectionTagChips only", () => {
   const gallerySource = fs.readFileSync(
     path.join(__dirname, "../client/src/views/GalleryView.vue"),
     "utf8",
@@ -208,15 +142,76 @@ test("gallery and table views use the shared tag filtering composable", () => {
     path.join(__dirname, "../client/src/views/TableView.vue"),
     "utf8",
   );
-  const composableSource = fs.readFileSync(
-    path.join(__dirname, "../client/src/composables/useCollectionTagFiltering.js"),
+  const trackCardSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/components/tracks/TrackCard.vue"),
+    "utf8",
+  );
+  const albumCardSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/components/albums/AlbumCard.vue"),
+    "utf8",
+  );
+  const rowSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/components/tracks/TrackRow.vue"),
+    "utf8",
+  );
+  const collectionChipSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/components/tags/CollectionTagChips.vue"),
     "utf8",
   );
 
-  assert.match(gallerySource, /useCollectionTagFiltering/);
-  assert.match(tableSource, /useCollectionTagFiltering/);
-  assert.match(composableSource, /collectionEntryRef\.value\.toggleTag\(tag\)/);
-  assert.match(composableSource, /collectionEntryRef\.value\.resetPage\(\)/);
-  assert.match(tableSource, /:selected-tags="selectedTags"/);
-  assert.match(tableSource, /:toggle-tag-handler="onToggleTag"/);
+  assert.doesNotMatch(gallerySource, /@toggle-tag=/);
+  assert.doesNotMatch(gallerySource, /selected-tags=/);
+  assert.doesNotMatch(tableSource, /@toggle-tag=/);
+  assert.doesNotMatch(tableSource, /selected-tags=/);
+  assert.doesNotMatch(tableSource, /toggle-tag-handler/);
+
+  for (const source of [trackCardSource, albumCardSource, rowSource]) {
+    assert.match(source, /import CollectionTagChips/);
+    assert.match(source, /<CollectionTagChips/);
+    assert.doesNotMatch(source, /@toggle-tag=/);
+    assert.doesNotMatch(source, /selected-tags=/);
+  }
+
+  assert.match(collectionChipSource, /createCollectionRegistry/);
+  assert.match(collectionChipSource, /selectedTags = computed/);
+  assert.match(collectionChipSource, /collectionEntry\.value\.toggleTag\(tag\)/);
+  assert.match(collectionChipSource, /collectionEntry\.value\.fetch\(\)/);
+  assert.match(collectionChipSource, /<TagChipList/);
+  assert.match(collectionChipSource, /@toggle-tag="toggleTag"/);
+});
+
+test("collection stores serialize selected tags consistently for the API", () => {
+  const tracksSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/stores/tracks.js"),
+    "utf8",
+  );
+  const albumsSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/stores/albums.js"),
+    "utf8",
+  );
+  const reviewSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/stores/review.js"),
+    "utf8",
+  );
+
+  for (const source of [tracksSource, albumsSource, reviewSource]) {
+    assert.match(source, /tags: base\.selectedTags\.value\.join\(','\)/);
+  }
+});
+
+test("backend tag parser accepts string, repeated, and bracketed tag query forms", () => {
+  const { parseTagFilters } = require("../src/services/catalogQueryService");
+
+  assert.deepEqual(parseTagFilters({ tags: "rock,jazz" }), {
+    tags: ["rock", "jazz"],
+    includeUntagged: false,
+  });
+  assert.deepEqual(parseTagFilters({ tags: ["rock", "jazz"] }), {
+    tags: ["rock", "jazz"],
+    includeUntagged: false,
+  });
+  assert.deepEqual(parseTagFilters({ "tags[]": ["rock", "jazz"], untagged: "1" }), {
+    tags: ["rock", "jazz"],
+    includeUntagged: true,
+  });
 });

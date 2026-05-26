@@ -2,15 +2,13 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
-import TagChipList from '../tags/TagChipList.vue'
+import CollectionTagChips from '../tags/CollectionTagChips.vue'
 import { buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 
 const props = defineProps({
   album: Object,
   collection: { type: String, default: 'album' },
-  selectedTags: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['toggle-tag'])
 const router = useRouter()
 const authStore = useAuthStore()
 
@@ -59,13 +57,12 @@ function onCardKeydown(event) {
     <div class="p-2">
       <p class="text-sm font-medium truncate">{{ album.name }}</p>
       <p class="text-xs text-gray-400 truncate">{{ album.artist }}</p>
-      <TagChipList
+      <CollectionTagChips
         v-if="album.tags?.length"
         :tags="album.tags"
-        :selected-tags="selectedTags"
+        :collection="collection"
         container-class="flex flex-wrap gap-1 pt-1"
         chip-class="cursor-pointer rounded px-1.5 py-0.5 text-xs transition hover:brightness-110"
-        @toggle-tag="emit('toggle-tag', $event)"
       />
     </div>
   </div>
