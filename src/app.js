@@ -8,6 +8,8 @@
 const express = require("express");
 const path = require("path");
 const { createRouter } = require("./router.js");
+const config = require("../config.js");
+const mongoConnection = require("./db/mongoConnection.js");
 const authService = require("./auth/service.js");
 const { createFrontendMiddleware } = require("./frontend.js");
 const {
@@ -15,6 +17,12 @@ const {
   createAttachAuthLocals,
   requireAdmin,
 } = require("./auth/middleware.js");
+
+// Connect Mongo as soon as the app module is loaded so DB tests can reset the
+// temporary database before the first request path is exercised.
+mongoConnection.connect(config.MONGO_DB_NAME).catch((error) => {
+  console.error("Failed to connect MongoDB during app bootstrap:", error);
+});
 
 /**
  * Build login and admin dashboard handlers around the auth service.

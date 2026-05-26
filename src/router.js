@@ -7,8 +7,6 @@
 
 const Router = require("express");
 const botModule = require("./bot/bot.js");
-const config = require("../config.js");
-const mongoConnection = require("./db/mongoConnection.js");
 const { catalogController } = require("./controllers/catalogController.js");
 const { reviewController } = require("./controllers/reviewController.js");
 const { discordController } = require("./controllers/discordController.js");
@@ -18,12 +16,6 @@ const { discordController } = require("./controllers/discordController.js");
  */
 function createRouter({ requireAdmin, authController }) {
   const router = new Router();
-
-  // Match the previous controller-side connection bootstrap so public catalog
-  // reads still work before any auth request happens.
-  mongoConnection.connect(config.MONGO_DB_NAME).catch((error) => {
-    console.error("Failed to connect MongoDB for runtime routes:", error);
-  });
 
   // Public API reads.
   router.get("/api/tracks", catalogController.getTracks);

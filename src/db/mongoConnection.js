@@ -11,11 +11,9 @@ class MongoConnection {
 
   async connect(dbName) {
     if (this.connected) return mongoose.connection;
-    await mongoose.connect(config.MONGODB_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-      dbName,
-    });
+    // Mongoose 9 no longer accepts the legacy parser/topology flags; the
+    // connection should only declare the target database name.
+    await mongoose.connect(config.MONGODB_URI, { dbName });
     this.connected = true;
     return mongoose.connection;
   }

@@ -1,7 +1,13 @@
-const TelegramBot = require("node-telegram-bot-api");
 const botListeners = require("./botListeners.js");
-const ngrok = require("ngrok");
-require('dotenv').config();
+require("dotenv").config();
+
+let TelegramBot = null;
+try {
+  // Telegram is optional at runtime; missing dependency must not stop app boot.
+  TelegramBot = require("node-telegram-bot-api");
+} catch (error) {
+  console.warn("Telegram bot dependency not installed; bot listener disabled.");
+}
 
 const botOptions = {
   webHook: false,
@@ -17,7 +23,12 @@ class Bot {
 
   async listen() {
     if (!this.token) {
-      console.warn('BOT_TOKEN not set  Telegram bot will not start.');
+      console.warn("BOT_TOKEN not set - Telegram bot will not start.");
+      return;
+    }
+
+    if (!TelegramBot) {
+      console.warn('Telegram bot package missing; bot listener will not start.');
       return;
     }
 
