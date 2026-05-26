@@ -5,6 +5,8 @@ A personal music library app with three runtime collections:
 - `albums` for approved albums
 - `review` for items that still need review
 
+![Music Library UI](docs/UI.png)
+
 The public UI is read-only across all three collections. The admin account can:
 - add and edit tracks
 - edit review items
