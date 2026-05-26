@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
-import { galleryTagStyle, isGalleryTagSelected } from '../../utils/galleryTagFilter.js'
+import TagChipList from '../tags/TagChipList.vue'
 import { buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 
 const props = defineProps({
@@ -13,20 +13,6 @@ const props = defineProps({
 const emit = defineEmits(['toggle-tag'])
 const router = useRouter()
 const authStore = useAuthStore()
-
-/**
- * Build a small style accessor so each chip can reflect active filter state.
- */
-const tagStyles = computed(() => {
-  const styles = new Map()
-  for (const tag of props.track.tags || []) {
-    styles.set(
-      tag,
-      galleryTagStyle(tag, isGalleryTagSelected(props.selectedTags, tag)),
-    )
-  }
-  return styles
-})
 
 /**
  * Compute the correct detail route for the current viewer role.
@@ -42,13 +28,6 @@ const detailPath = computed(() => buildGalleryItemPath(
  */
 function openEditForm() {
   router.push(detailPath.value)
-}
-
-/**
- * Toggle one clicked tag without triggering the card-level navigation.
- */
-function toggleTag(tag) {
-  emit('toggle-tag', tag)
 }
 
 /**
@@ -81,15 +60,14 @@ function onCardKeydown(event) {
     <div class="p-2 space-y-1">
       <p class="text-sm font-medium truncate">{{ track.name }}</p>
       <p class="text-xs text-gray-400 truncate">{{ track.artist }}</p>
-      <div v-if="track.tags?.length" class="flex flex-wrap gap-1 pt-0.5">
-        <button
-          v-for="tag in track.tags" :key="tag"
-          type="button"
-          :style="tagStyles.get(tag)"
-          class="cursor-pointer text-xs rounded px-1.5 py-0.5 transition hover:brightness-110"
-          @click.stop="toggleTag(tag)"
-        >{{ tag }}</button>
-      </div>
+      <TagChipList
+        v-if="track.tags?.length"
+        :tags="track.tags"
+        :selected-tags="selectedTags"
+        container-class="flex flex-wrap gap-1 pt-0.5"
+        chip-class="cursor-pointer text-xs rounded px-1.5 py-0.5 transition hover:brightness-110"
+        @toggle-tag="emit('toggle-tag', $event)"
+      />
     </div>
   </div>
 </template>

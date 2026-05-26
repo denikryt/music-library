@@ -132,6 +132,10 @@ test("table view source uses collection-aware toggle events instead of manual st
     path.join(__dirname, "../client/src/components/tracks/TrackRow.vue"),
     "utf8",
   );
+  const tagChipSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/components/tags/TagChipList.vue"),
+    "utf8",
+  );
 
   assert.match(tableSource, /function onToggleTag\(tag\)/);
   assert.match(tableSource, /collectionEntry\.value\.toggleTag\(tag\)/);
@@ -141,8 +145,30 @@ test("table view source uses collection-aware toggle events instead of manual st
   assert.match(tableSource, /@toggle-tag="onToggleTag"/);
   assert.match(tableSource, /const selectedTags = computed\(\(\) => store\.value\.selectedTags\)/);
   assert.match(tableSource, /:selected-tags="selectedTags"/);
+  assert.match(rowSource, /import TagChipList/);
   assert.match(rowSource, /selectedTags:/);
   assert.match(rowSource, /defineEmits\(\['toggle-tag'\]\)/);
-  assert.match(rowSource, /const tagStyles = computed/);
-  assert.match(rowSource, /@click\.stop="emitToggleTag\(tag\)"/);
+  assert.match(rowSource, /<TagChipList/);
+  assert.match(rowSource, /@toggle-tag="emit\('toggle-tag', \$event\)"/);
+  assert.match(tagChipSource, /galleryTagStyle/);
+  assert.match(tagChipSource, /isGalleryTagSelected/);
+  assert.match(tagChipSource, /@click\.stop="toggleTag\(tag\)"/);
+});
+
+test("gallery and table item components share the same tag chip implementation", () => {
+  const componentPaths = [
+    "../client/src/components/tracks/TrackCard.vue",
+    "../client/src/components/albums/AlbumCard.vue",
+    "../client/src/components/tracks/TrackRow.vue",
+  ];
+
+  for (const componentPath of componentPaths) {
+    const source = fs.readFileSync(path.join(__dirname, componentPath), "utf8");
+
+    assert.match(source, /import TagChipList/);
+    assert.match(source, /<TagChipList/);
+    assert.match(source, /@toggle-tag=/);
+    assert.doesNotMatch(source, /galleryTagStyle/);
+    assert.doesNotMatch(source, /isGalleryTagSelected/);
+  }
 });

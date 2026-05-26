@@ -1,10 +1,10 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useTracksStore } from '../../stores/tracks'
 import { useAlbumsStore } from '../../stores/albums'
 import { useAuthStore } from '../../stores/auth'
 import { useRouter } from 'vue-router'
-import { galleryTagStyle, isGalleryTagSelected } from '../../utils/galleryTagFilter.js'
+import TagChipList from '../tags/TagChipList.vue'
 import { buildDiscordPostPath, buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
 
@@ -53,32 +53,6 @@ function openPublishForm() {
   }
 }
 
-/**
- * Emit the same tag-toggle action that gallery cards use.
- *
- * The row component does not mutate stores directly because the parent view
- * owns the active collection and must route the click through that registry.
- */
-function emitToggleTag(tag) {
-  emit('toggle-tag', tag)
-}
-
-/**
- * Compute chip styles from reactive selectedTags just like gallery cards do.
- *
- * Keeping a computed map avoids relying on a per-render method call and makes
- * the row update contract match TrackCard and AlbumCard exactly.
- */
-const tagStyles = computed(() => {
-  const styles = new Map()
-  for (const tag of props.track.tags || []) {
-    styles.set(
-      tag,
-      galleryTagStyle(tag, isGalleryTagSelected(props.selectedTags, tag)),
-    )
-  }
-  return styles
-})
 </script>
 
 <template>
@@ -104,16 +78,14 @@ const tagStyles = computed(() => {
 
     <!-- Tags -->
     <td class="px-4 py-2">
-      <div class="flex flex-wrap gap-1">
-        <button
-          v-for="tag in track.tags" :key="tag"
-          type="button"
-          @click.stop="emitToggleTag(tag)"
-          :style="tagStyles.get(tag)"
-          class="cursor-pointer text-xs rounded px-1.5 py-0.5 transition hover:brightness-110"
-        >{{ tag }}</button>
-        <span v-if="!track.tags?.length" class="text-gray-600 text-xs">—</span>
-      </div>
+      <TagChipList
+        :tags="track.tags || []"
+        :selected-tags="selectedTags"
+        container-class="flex flex-wrap gap-1"
+        chip-class="cursor-pointer text-xs rounded px-1.5 py-0.5 transition hover:brightness-110"
+        empty-label="—"
+        @toggle-tag="emit('toggle-tag', $event)"
+      />
     </td>
 
     <!-- Artist -->
