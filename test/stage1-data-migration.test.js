@@ -10,7 +10,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
-const { MongoMemoryServer } = require("mongodb-memory-server");
+const { createTestMongoServer } = require("./helpers/testMongoServer.js");
 
 let mongoServer;
 let models;
@@ -59,14 +59,16 @@ function loadProjectModules() {
 }
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await createTestMongoServer();
   configureTestEnv(mongoServer.getUri(), "music_library_stage1_migration_test");
   loadProjectModules();
   await mongoConnection.connect(process.env.MONGO_DB_NAME);
 });
 
 test.after(async () => {
-  await mongoConnection.close().catch(() => {});
+  if (mongoConnection) {
+    await mongoConnection.close().catch(() => {});
+  }
   if (mongoServer) {
     await mongoServer.stop();
   }

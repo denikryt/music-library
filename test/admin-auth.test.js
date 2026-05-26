@@ -9,7 +9,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const request = require("supertest");
 const mongoose = require("mongoose");
-const { MongoMemoryServer } = require("mongodb-memory-server");
+const { createTestMongoServer } = require("./helpers/testMongoServer.js");
 
 let mongoServer;
 let app;
@@ -31,7 +31,7 @@ function configureTestEnv(uri, dbName) {
 }
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await createTestMongoServer();
   const dbName = "music_library_auth_test";
   configureTestEnv(mongoServer.getUri(), dbName);
 

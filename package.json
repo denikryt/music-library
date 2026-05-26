@@ -1,0 +1,45 @@
+{
+  "name": "music-library",
+  "version": "1.0.0",
+  "description": "A personal music library app with three runtime collections: - `tracks` for approved tracks - `albums` for approved albums - `review` for items that still need review",
+  "main": "config.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "npm run test:unit && npm run test:db",
+    "test:unit": "node --test test/auth-route-guard.test.js test/gallery-tag-filter.test.js test/item-preview.test.js test/read-only-item-layout.test.js test/runtime-structure-refactor.test.js test/server-port.test.js test/stage3-admin-auth-integration.test.js",
+    "test:db": "npm run test:db:prepare && node --test --test-concurrency=1 test/admin-auth.test.js test/stage1-data-migration.test.js test/stage4-acceptance.test.js",
+    "test:db:prepare": "node test/helpers/prepareTestMongoBinary.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "/mnt/data/music-library"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "GPL-3.0-only",
+  "dependencies": {
+    "axios": "^1.16.1",
+    "bcryptjs": "^3.0.3",
+    "cheerio": "^1.2.0",
+    "connect-mongo": "^6.0.0",
+    "discord.js": "^14.26.4",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "mongodb-memory-server": "^11.1.0",
+    "mongodb-memory-server-core": "^11.1.0",
+    "mongoose": "^9.6.2",
+    "pinia": "^3.0.4",
+    "supertest": "^7.2.2",
+    "vue": "^3.5.34",
+    "vue-router": "^5.0.7"
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "7.0.14",
+      "downloadDir": ".cache/mongodb-binaries"
+    }
+  }
+}

@@ -3,10 +3,9 @@
 /node_modules
 /client/node_modules
 /client/dist
-package-lock.json
-package.json
 /.venv
 plans/
 .claude/
 AGENTS.md
 .playwright-mcp/
+.cache/
