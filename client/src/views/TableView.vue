@@ -26,6 +26,7 @@ const registry = createCollectionRegistry({
 
 const collectionEntry = computed(() => registry[props.type] || registry.track)
 const store = computed(() => collectionEntry.value.store)
+const selectedTags = computed(() => store.value.selectedTags)
 const isTrack = computed(() => props.type === 'track')
 const isReview = computed(() => props.type === 'review')
 
@@ -134,7 +135,7 @@ watch(() => route.path, fetch)
             :key="item._id"
             :track="item"
             :collection="props.type"
-            :selected-tags="store.selectedTags"
+            :selected-tags="selectedTags"
             :show-album="isTrack || (isReview && !item.type?.toLowerCase().includes('album'))"
             @toggle-tag="onToggleTag"
           />

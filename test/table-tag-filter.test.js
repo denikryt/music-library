@@ -139,7 +139,10 @@ test("table view source uses collection-aware toggle events instead of manual st
   assert.doesNotMatch(tableSource, /reviewStore\.selectedTags = \[tag\]/);
   assert.doesNotMatch(tableSource, /tracksStore\.selectedTags = \[tag\]/);
   assert.match(tableSource, /@toggle-tag="onToggleTag"/);
-  assert.match(tableSource, /:selected-tags="store\.selectedTags"/);
+  assert.match(tableSource, /const selectedTags = computed\(\(\) => store\.value\.selectedTags\)/);
+  assert.match(tableSource, /:selected-tags="selectedTags"/);
   assert.match(rowSource, /selectedTags:/);
   assert.match(rowSource, /defineEmits\(\['toggle-tag'\]\)/);
+  assert.match(rowSource, /const tagStyles = computed/);
+  assert.match(rowSource, /@click\.stop="emitToggleTag\(tag\)"/);
 });

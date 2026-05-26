@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useTracksStore } from '../../stores/tracks'
 import { useAlbumsStore } from '../../stores/albums'
 import { useAuthStore } from '../../stores/auth'
@@ -64,14 +64,21 @@ function emitToggleTag(tag) {
 }
 
 /**
- * Resolve row tag styling from active collection filter state.
+ * Compute chip styles from reactive selectedTags just like gallery cards do.
  *
- * This keeps selected tag chips visually consistent between gallery cards and
- * list rows without duplicating color or selected-state rules.
+ * Keeping a computed map avoids relying on a per-render method call and makes
+ * the row update contract match TrackCard and AlbumCard exactly.
  */
-function rowTagStyle(tag) {
-  return galleryTagStyle(tag, isGalleryTagSelected(props.selectedTags, tag))
-}
+const tagStyles = computed(() => {
+  const styles = new Map()
+  for (const tag of props.track.tags || []) {
+    styles.set(
+      tag,
+      galleryTagStyle(tag, isGalleryTagSelected(props.selectedTags, tag)),
+    )
+  }
+  return styles
+})
 </script>
 
 <template>
@@ -101,9 +108,9 @@ function rowTagStyle(tag) {
         <button
           v-for="tag in track.tags" :key="tag"
           type="button"
-          @click="emitToggleTag(tag)"
-          :style="rowTagStyle(tag)"
-          class="text-xs rounded px-1.5 py-0.5 transition hover:opacity-80"
+          @click.stop="emitToggleTag(tag)"
+          :style="tagStyles.get(tag)"
+          class="cursor-pointer text-xs rounded px-1.5 py-0.5 transition hover:brightness-110"
         >{{ tag }}</button>
         <span v-if="!track.tags?.length" class="text-gray-600 text-xs">—</span>
       </div>
