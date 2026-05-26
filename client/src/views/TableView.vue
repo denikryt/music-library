@@ -60,15 +60,21 @@ function clearFilter() {
   filterOpen.value = false
 }
 
-function onFilterTag(tag) {
-  if (props.type === 'review') {
-    reviewStore.selectedTags = [tag]
-    reviewStore.page = 1
-  } else {
-    tracksStore.selectedTags = [tag]
+/**
+ * Toggle one row tag through the active collection registry entry.
+ *
+ * Table rows intentionally share the gallery tag contract: one click toggles a
+ * tag, multiple tags accumulate, and the active collection reloads from page 1.
+ */
+function onToggleTag(tag) {
+  collectionEntry.value.toggleTag(tag)
+  collectionEntry.value.resetPage()
+
+  // A concrete track tag replaces the special untagged-only filter state.
+  if (isTrack.value) {
     tracksStore.includeUntagged = false
-    tracksStore.page = 1
   }
+
   fetch()
 }
 
@@ -128,8 +134,9 @@ watch(() => route.path, fetch)
             :key="item._id"
             :track="item"
             :collection="props.type"
+            :selected-tags="store.selectedTags"
             :show-album="isTrack || (isReview && !item.type?.toLowerCase().includes('album'))"
-            @filter-tag="onFilterTag"
+            @toggle-tag="onToggleTag"
           />
         </tbody>
       </table>

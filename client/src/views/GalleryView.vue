@@ -41,30 +41,12 @@ function onPageChange(p) {
 }
 
 /**
- * Toggle one clicked tag chip and reload the gallery from page one.
+ * Toggle one clicked tag chip through the active collection registry entry.
  *
- * The track store owns the shared filter state so table and gallery views stay
- * consistent when the user switches between them.
+ * Gallery and table views intentionally share this collection-level contract so
+ * tag state, page resets, and fetch behavior remain identical across views.
  */
-function onToggleTrackTag(tag) {
-  collectionEntry.value.toggleTag(tag)
-  collectionEntry.value.resetPage()
-  fetch()
-}
-
-/**
- * Toggle one album tag chip and reload the current album gallery page set.
- */
-function onToggleAlbumTag(tag) {
-  collectionEntry.value.toggleTag(tag)
-  collectionEntry.value.resetPage()
-  fetch()
-}
-
-/**
- * Toggle one review tag and reload the queue from the first page.
- */
-function onToggleReviewTag(tag) {
+function onToggleTag(tag) {
   collectionEntry.value.toggleTag(tag)
   collectionEntry.value.resetPage()
   fetch()
@@ -90,7 +72,7 @@ watch(() => route.path, fetch)
         :key="item._id"
         :album="item"
         :selected-tags="albumsStore.selectedTags"
-        @toggle-tag="onToggleAlbumTag"
+        @toggle-tag="onToggleTag"
       />
     </template>
     <template v-else-if="props.type === 'review'">
@@ -100,14 +82,14 @@ watch(() => route.path, fetch)
           :album="item"
           :collection="'review'"
           :selected-tags="reviewStore.selectedTags"
-          @toggle-tag="onToggleReviewTag"
+          @toggle-tag="onToggleTag"
         />
         <TrackCard
           v-else
           :track="item"
           :collection="'review'"
           :selected-tags="reviewStore.selectedTags"
-          @toggle-tag="onToggleReviewTag"
+          @toggle-tag="onToggleTag"
         />
       </template>
     </template>
@@ -117,7 +99,7 @@ watch(() => route.path, fetch)
         :key="item._id"
         :track="item"
         :selected-tags="tracksStore.selectedTags"
-        @toggle-tag="onToggleTrackTag"
+        @toggle-tag="onToggleTag"
       />
     </template>
   </div>

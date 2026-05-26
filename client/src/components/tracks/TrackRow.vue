@@ -4,7 +4,7 @@ import { useTracksStore } from '../../stores/tracks'
 import { useAlbumsStore } from '../../stores/albums'
 import { useAuthStore } from '../../stores/auth'
 import { useRouter } from 'vue-router'
-import { tagColor } from '../../utils/tagColor.js'
+import { galleryTagStyle, isGalleryTagSelected } from '../../utils/galleryTagFilter.js'
 import { buildDiscordPostPath, buildGalleryItemPath } from '../../utils/itemCardNavigation.js'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
 
@@ -12,8 +12,9 @@ const props = defineProps({
   track: Object,
   showAlbum: Boolean,
   collection: { type: String, default: 'track' },
+  selectedTags: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['filter-tag'])
+const emit = defineEmits(['toggle-tag'])
 
 const tracksStore = useTracksStore()
 const albumsStore = useAlbumsStore()
@@ -51,6 +52,26 @@ function openPublishForm() {
     router.push(path)
   }
 }
+
+/**
+ * Emit the same tag-toggle action that gallery cards use.
+ *
+ * The row component does not mutate stores directly because the parent view
+ * owns the active collection and must route the click through that registry.
+ */
+function emitToggleTag(tag) {
+  emit('toggle-tag', tag)
+}
+
+/**
+ * Resolve row tag styling from active collection filter state.
+ *
+ * This keeps selected tag chips visually consistent between gallery cards and
+ * list rows without duplicating color or selected-state rules.
+ */
+function rowTagStyle(tag) {
+  return galleryTagStyle(tag, isGalleryTagSelected(props.selectedTags, tag))
+}
 </script>
 
 <template>
@@ -79,8 +100,9 @@ function openPublishForm() {
       <div class="flex flex-wrap gap-1">
         <button
           v-for="tag in track.tags" :key="tag"
-          @click="$emit('filter-tag', tag)"
-          :style="tagColor(tag)"
+          type="button"
+          @click="emitToggleTag(tag)"
+          :style="rowTagStyle(tag)"
           class="text-xs rounded px-1.5 py-0.5 transition hover:opacity-80"
         >{{ tag }}</button>
         <span v-if="!track.tags?.length" class="text-gray-600 text-xs">—</span>
