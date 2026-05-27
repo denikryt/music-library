@@ -183,7 +183,6 @@ watch(
       >
         Load from Spotify
       </button>
-      <p v-else class="text-sm text-gray-400">Public read-only catalog</p>
       <p
         v-if="authStore.authenticated && authStore.user?.username"
         class="text-sm text-gray-300"

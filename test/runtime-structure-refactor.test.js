@@ -87,3 +87,25 @@ test("collection registry resolves explicit fetch and selection contracts for ea
     ["review"],
   ]);
 });
+
+test("navbar and toolbar drop helper copy and use icon-only toggle controls", () => {
+  const navbarSource = require("node:fs").readFileSync(
+    path.join(__dirname, "../client/src/components/layout/Navbar.vue"),
+    "utf8",
+  );
+  const toolbarSource = require("node:fs").readFileSync(
+    path.join(__dirname, "../client/src/components/layout/Toolbar.vue"),
+    "utf8",
+  );
+
+  assert.doesNotMatch(navbarSource, /Public read-only catalog/);
+  assert.doesNotMatch(toolbarSource, /Manage your library items/);
+  assert.doesNotMatch(toolbarSource, /Browse your collection/);
+  assert.doesNotMatch(toolbarSource, /<select/);
+  assert.doesNotMatch(toolbarSource, />Newest</);
+  assert.doesNotMatch(toolbarSource, />Oldest</);
+  assert.doesNotMatch(toolbarSource, />Gallery</);
+  assert.doesNotMatch(toolbarSource, />List</);
+  assert.match(toolbarSource, /aria-label="Toggle sort order"/);
+  assert.match(toolbarSource, /aria-label="Toggle view mode"/);
+});

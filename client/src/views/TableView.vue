@@ -87,8 +87,8 @@ watch(() => route.path, fetch)
       No items found
     </div>
     <div v-else class="relative">
-      <table class="w-full">
-        <thead>
+      <table class="w-full table-fixed">
+        <thead class="hidden md:table-header-group">
           <tr class="text-left text-xs text-gray-400 border-b border-white/10">
             <th class="px-4 py-2 w-14"></th>
             <th class="px-4 py-2">Name</th>

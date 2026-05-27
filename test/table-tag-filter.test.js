@@ -180,6 +180,30 @@ test("gallery and table layouts delegate tag filtering to CollectionTagChips onl
   assert.match(collectionChipSource, /@toggle-tag="toggleTag"/);
 });
 
+test("mobile table layout collapses rows to cover plus title summary with fixed row height", () => {
+  const tableSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/views/TableView.vue"),
+    "utf8",
+  );
+  const rowSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/components/tracks/TrackRow.vue"),
+    "utf8",
+  );
+
+  assert.match(tableSource, /<table class="w-full table-fixed">/);
+  assert.match(tableSource, /<thead class="hidden md:table-header-group">/);
+  assert.match(rowSource, /const mobileSubtitle = computed/);
+  assert.match(rowSource, /md:hidden/);
+  assert.match(rowSource, /h-16/);
+  assert.match(rowSource, /max-w-full/);
+  assert.match(rowSource, /h-10 w-10/);
+  assert.match(rowSource, /leading-tight/);
+  assert.match(rowSource, /mask-image: linear-gradient\(to right, black 0%, black calc\(100% - 16px\), transparent 100%\)/);
+  assert.match(rowSource, /return props\.track\.artist \|\| '—'/);
+  assert.match(rowSource, /collection === 'album' \|\| normalizedType\.includes\('album'\)/);
+  assert.doesNotMatch(rowSource, /<CollectionTagChips[\s\S]*md:hidden/);
+});
+
 test("collection stores serialize selected tags consistently for the API", () => {
   const tracksSource = fs.readFileSync(
     path.join(__dirname, "../client/src/stores/tracks.js"),
