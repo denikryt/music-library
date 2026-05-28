@@ -10,6 +10,7 @@ import Toolbar from '../components/layout/Toolbar.vue'
 import Pagination from '../components/layout/Pagination.vue'
 import { createCollectionRegistry } from '../catalog/collectionRegistry.js'
 import { isAlbumLikeItem } from '../utils/itemCardNavigation.js'
+import { setStoredCatalogViewMode } from '../utils/catalogViewMode.js'
 
 const props = defineProps({ type: String })
 const tracksStore = useTracksStore()
@@ -41,6 +42,7 @@ function onPageChange(p) {
 }
 
 onMounted(fetch)
+onMounted(() => setStoredCatalogViewMode('gallery'))
 watch(() => route.path, fetch)
 </script>
 

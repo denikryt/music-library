@@ -89,6 +89,10 @@ test("collection registry resolves explicit fetch and selection contracts for ea
 });
 
 test("navbar and toolbar drop helper copy and use icon-only toggle controls", () => {
+  const bottombarSource = require("node:fs").readFileSync(
+    path.join(__dirname, "../client/src/components/layout/Bottombar.vue"),
+    "utf8",
+  );
   const navbarSource = require("node:fs").readFileSync(
     path.join(__dirname, "../client/src/components/layout/Navbar.vue"),
     "utf8",
@@ -108,4 +112,51 @@ test("navbar and toolbar drop helper copy and use icon-only toggle controls", ()
   assert.doesNotMatch(toolbarSource, />List</);
   assert.match(toolbarSource, /aria-label="Toggle sort order"/);
   assert.match(toolbarSource, /aria-label="Toggle view mode"/);
+  assert.match(bottombarSource, /buildCatalogSectionPath/);
+});
+
+test("section navigation keeps the current gallery or list mode when switching catalog tabs", async () => {
+  const { buildCatalogSectionPath } = await importClientModule(
+    "client/src/utils/catalogSectionNavigation.js",
+  );
+
+  assert.equal(buildCatalogSectionPath("/tracks", "album"), "/albums");
+  assert.equal(buildCatalogSectionPath("/list/tracks", "album"), "/list/albums");
+  assert.equal(buildCatalogSectionPath("/list/albums", "review"), "/list/review");
+  assert.equal(buildCatalogSectionPath("/review", "track"), "/tracks");
+  assert.equal(buildCatalogSectionPath("/artists", "track"), "/tracks");
+});
+
+test("catalog view mode is persisted and reused after leaving a catalog detail page", async () => {
+  const { getStoredCatalogViewMode, setStoredCatalogViewMode } = await importClientModule(
+    "client/src/utils/catalogViewMode.js",
+  );
+  const { buildCatalogSectionPath } = await importClientModule(
+    "client/src/utils/catalogSectionNavigation.js",
+  );
+
+  const previousWindow = global.window;
+  const storage = new Map();
+
+  global.window = {
+    localStorage: {
+      getItem(key) {
+        return storage.has(key) ? storage.get(key) : null;
+      },
+      setItem(key, value) {
+        storage.set(key, String(value));
+      },
+    },
+  };
+
+  try {
+    setStoredCatalogViewMode('table');
+    assert.equal(getStoredCatalogViewMode(), 'table');
+    assert.equal(buildCatalogSectionPath('/view/track/123', 'album'), '/list/albums');
+
+    setStoredCatalogViewMode('gallery');
+    assert.equal(buildCatalogSectionPath('/edit/track/123', 'review'), '/review');
+  } finally {
+    global.window = previousWindow;
+  }
 });

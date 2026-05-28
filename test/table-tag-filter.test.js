@@ -150,8 +150,8 @@ test("gallery and table layouts delegate tag filtering to CollectionTagChips onl
     path.join(__dirname, "../client/src/components/albums/AlbumCard.vue"),
     "utf8",
   );
-  const rowSource = fs.readFileSync(
-    path.join(__dirname, "../client/src/components/tracks/TrackRow.vue"),
+  const desktopRowSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/components/catalog/CatalogTableRowDesktop.vue"),
     "utf8",
   );
   const collectionChipSource = fs.readFileSync(
@@ -165,7 +165,7 @@ test("gallery and table layouts delegate tag filtering to CollectionTagChips onl
   assert.doesNotMatch(tableSource, /selected-tags=/);
   assert.doesNotMatch(tableSource, /toggle-tag-handler/);
 
-  for (const source of [trackCardSource, albumCardSource, rowSource]) {
+  for (const source of [trackCardSource, albumCardSource, desktopRowSource]) {
     assert.match(source, /import CollectionTagChips/);
     assert.match(source, /<CollectionTagChips/);
     assert.doesNotMatch(source, /@toggle-tag=/);
@@ -180,28 +180,52 @@ test("gallery and table layouts delegate tag filtering to CollectionTagChips onl
   assert.match(collectionChipSource, /@toggle-tag="toggleTag"/);
 });
 
-test("mobile table layout collapses rows to cover plus title summary with fixed row height", () => {
+test("table view splits mobile and desktop presentation into dedicated catalog components", () => {
   const tableSource = fs.readFileSync(
     path.join(__dirname, "../client/src/views/TableView.vue"),
     "utf8",
   );
-  const rowSource = fs.readFileSync(
-    path.join(__dirname, "../client/src/components/tracks/TrackRow.vue"),
+  const mobileTableSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/components/catalog/CatalogTableMobile.vue"),
+    "utf8",
+  );
+  const desktopTableSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/components/catalog/CatalogTableDesktop.vue"),
+    "utf8",
+  );
+  const mobileRowSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/components/catalog/CatalogTableRowMobile.vue"),
+    "utf8",
+  );
+  const desktopRowSource = fs.readFileSync(
+    path.join(__dirname, "../client/src/components/catalog/CatalogTableRowDesktop.vue"),
     "utf8",
   );
 
-  assert.match(tableSource, /<table class="w-full table-fixed">/);
-  assert.match(tableSource, /<thead class="hidden md:table-header-group">/);
-  assert.match(rowSource, /const mobileSubtitle = computed/);
-  assert.match(rowSource, /md:hidden/);
-  assert.match(rowSource, /h-16/);
-  assert.match(rowSource, /max-w-full/);
-  assert.match(rowSource, /h-10 w-10/);
-  assert.match(rowSource, /leading-tight/);
-  assert.match(rowSource, /mask-image: linear-gradient\(to right, black 0%, black calc\(100% - 16px\), transparent 100%\)/);
-  assert.match(rowSource, /return props\.track\.artist \|\| '—'/);
-  assert.match(rowSource, /collection === 'album' \|\| normalizedType\.includes\('album'\)/);
-  assert.doesNotMatch(rowSource, /<CollectionTagChips[\s\S]*md:hidden/);
+  assert.match(tableSource, /import CatalogTableMobile from '\.\.\/components\/catalog\/CatalogTableMobile\.vue'/);
+  assert.match(tableSource, /import CatalogTableDesktop from '\.\.\/components\/catalog\/CatalogTableDesktop\.vue'/);
+  assert.match(tableSource, /<CatalogTableMobile/);
+  assert.match(tableSource, /<CatalogTableDesktop/);
+  assert.doesNotMatch(tableSource, /<TrackRow/);
+
+  assert.match(mobileTableSource, /md:hidden/);
+  assert.match(mobileTableSource, /<CatalogTableRowMobile/);
+  assert.match(desktopTableSource, /hidden[\s\S]*md:table/);
+  assert.match(desktopTableSource, /<CatalogTableRowDesktop/);
+  assert.match(desktopTableSource, /<thead/);
+
+  assert.match(mobileRowSource, /const mobileSubtitle = computed/);
+  assert.match(mobileRowSource, /h-14/);
+  assert.match(mobileRowSource, /max-w-full/);
+  assert.match(mobileRowSource, /h-11 w-11/);
+  assert.match(mobileRowSource, /leading-tight/);
+  assert.match(mobileRowSource, /mask-image: linear-gradient\(to right, black 0%, black calc\(100% - 16px\), transparent 100%\)/);
+  assert.match(mobileRowSource, /return props\.track\.artist \|\| '—'/);
+  assert.doesNotMatch(mobileRowSource, /<CollectionTagChips/);
+
+  assert.match(desktopRowSource, /import CollectionTagChips/);
+  assert.match(desktopRowSource, /<CollectionTagChips/);
+  assert.match(desktopRowSource, /normalizedType\.includes\('album'\)/);
 });
 
 test("collection stores serialize selected tags consistently for the API", () => {

@@ -4,6 +4,7 @@ import { useTracksStore } from '../../stores/tracks'
 import { useAlbumsStore } from '../../stores/albums'
 import { useReviewStore } from '../../stores/review'
 import { useRouter } from 'vue-router'
+import { setStoredCatalogViewMode } from '../../utils/catalogViewMode.js'
 
 const props = defineProps({ type: String, view: String })
 const tracksStore = useTracksStore()
@@ -41,7 +42,9 @@ function onSortChange() {
 
 function toggleView() {
   const collectionPath = props.type === 'review' ? 'review' : `${props.type}s`
-  if (props.view === 'gallery') router.push(`/list/${collectionPath}`)
+  const nextView = props.view === 'gallery' ? 'table' : 'gallery'
+  setStoredCatalogViewMode(nextView)
+  if (nextView === 'table') router.push(`/list/${collectionPath}`)
   else router.push(`/${collectionPath}`)
 }
 </script>

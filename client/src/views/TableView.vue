@@ -5,18 +5,18 @@ import { useTracksStore } from '../stores/tracks'
 import { useAlbumsStore } from '../stores/albums'
 import { useReviewStore } from '../stores/review'
 import { useTagsStore } from '../stores/tags'
-import { useAuthStore } from '../stores/auth'
-import TrackRow from '../components/tracks/TrackRow.vue'
 import Toolbar from '../components/layout/Toolbar.vue'
 import Pagination from '../components/layout/Pagination.vue'
 import { createCollectionRegistry } from '../catalog/collectionRegistry.js'
+import { setStoredCatalogViewMode } from '../utils/catalogViewMode.js'
+import CatalogTableMobile from '../components/catalog/CatalogTableMobile.vue'
+import CatalogTableDesktop from '../components/catalog/CatalogTableDesktop.vue'
 
 const props = defineProps({ type: String })
 const tracksStore = useTracksStore()
 const albumsStore = useAlbumsStore()
 const reviewStore = useReviewStore()
 const tagsStore = useTagsStore()
-const authStore = useAuthStore()
 const route = useRoute()
 const registry = createCollectionRegistry({
   tracksStore,
@@ -27,7 +27,6 @@ const registry = createCollectionRegistry({
 const collectionEntry = computed(() => registry[props.type] || registry.track)
 const store = computed(() => collectionEntry.value.store)
 const isTrack = computed(() => props.type === 'track')
-const isReview = computed(() => props.type === 'review')
 
 // tag filter state (only for tracks)
 const filterOpen = ref(false)
@@ -71,6 +70,7 @@ function onPageChange(p) {
 
 onMounted(async () => {
   await tagsStore.fetchTags()
+  setStoredCatalogViewMode('table')
   fetch()
 })
 watch(() => route.path, fetch)
@@ -87,39 +87,17 @@ watch(() => route.path, fetch)
       No items found
     </div>
     <div v-else class="relative">
-      <table class="w-full table-fixed">
-        <thead class="hidden md:table-header-group">
-          <tr class="text-left text-xs text-gray-400 border-b border-white/10">
-            <th class="px-4 py-2 w-14"></th>
-            <th class="px-4 py-2">Name</th>
-            <th class="px-4 py-2">
-              <button
-                v-if="isTrack"
-                @click="filterOpen = !filterOpen"
-                class="flex items-center gap-1 hover:text-white transition"
-              >
-                Tags
-                <span v-if="hasActiveFilter" class="w-1.5 h-1.5 rounded-full bg-blue-400 inline-block" />
-              </button>
-              <span v-else-if="isReview">Tags</span>
-              <span v-else>Tags</span>
-            </th>
-            <th class="px-4 py-2">Artist</th>
-            <th v-if="isTrack" class="px-4 py-2">Album</th>
-            <th class="px-4 py-2">Published</th>
-            <th v-if="authStore.authenticated" class="px-4 py-2"></th>
-          </tr>
-        </thead>
-        <tbody>
-          <TrackRow
-            v-for="item in store.items"
-            :key="`${props.type}:${item._id}`"
-            :track="item"
-            :collection="props.type"
-            :show-album="isTrack || (isReview && !item.type?.toLowerCase().includes('album'))"
-          />
-        </tbody>
-      </table>
+      <CatalogTableMobile
+        :items="store.items"
+        :collection="props.type"
+      />
+      <CatalogTableDesktop
+        :items="store.items"
+        :collection="props.type"
+        :show-album="isTrack"
+        :has-active-filter="hasActiveFilter"
+        @toggle-filter="filterOpen = !filterOpen"
+      />
 
       <!-- Tag filter popover -->
       <div
